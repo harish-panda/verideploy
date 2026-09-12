@@ -22,7 +22,7 @@ Accept a release, store evidence, evaluate policy, explain a decision, and recor
 - [ ] PostgreSQL integration validation
 - [ ] OIDC-compatible authentication and role enforcement
 - [x] Release-transition enforcement and idempotent evaluation per evidence revision
-- [ ] Request idempotency keys and concurrency validation for create mutations
+- [x] Release-create idempotency key and concurrent retry validation
 - [ ] Background-worker interface
 - [ ] Production-quality demonstration portal following the frontend quality standard
 - [ ] Phase 1 learning outcomes practiced and recorded
@@ -38,4 +38,4 @@ Tests, API snapshot, decision screenshots, isolation evidence, and audit records
 
 ## Current Validation
 
-Forty-six tests pass with 96% statement coverage. Validation, conflicts, policies, lifecycle transitions, evidence-revision invalidation, isolation, recovery and migration round trips are automated. PostgreSQL/RLS, OIDC/RBAC, create-mutation concurrency/idempotency and browser E2E remain tied to upcoming implementations, so this is not yet the Phase 1 exit gate.
+Fifty tests pass with 96% statement coverage. Validation, conflicts, policies, lifecycle transitions, evidence-revision invalidation, concurrent release retries, isolation, recovery and migration round trips are automated. PostgreSQL/RLS, OIDC/RBAC and browser E2E remain tied to upcoming implementations, so this is not yet the Phase 1 exit gate.

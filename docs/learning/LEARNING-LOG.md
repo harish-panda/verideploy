@@ -54,3 +54,10 @@ This is a living record. A concept is marked complete only after Harish implemen
 - **Purpose:** Understand legal state transitions, why changed evidence makes a decision stale, and why retries must not create duplicate decisions.
 - **Files:** `domain/lifecycle.py`, `domain/service.py`, `migrations/versions/0002_evidence_revision.py`, `test_lifecycle.py`, `test_release_flow.py`
 - **Practice:** Evaluate a safe release twice, verify the decision ID is unchanged, replace vulnerability evidence, and explain why the release returns to `evidence_pending`.
+
+### L-08 Request Idempotency and Concurrency
+
+- **Status:** Ready to learn - release-create implementation and tests exist
+- **Purpose:** Understand why network and CI retries can duplicate mutations, how a request fingerprint differs from a resource uniqueness rule, and why both records must commit atomically.
+- **Files:** `domain/models.py`, `domain/service.py`, `api/routes.py`, `migrations/versions/0003_release_idempotency.py`, `test_api_contract.py`
+- **Practice:** Send the same release request twice with one `Idempotency-Key`, then reuse that key with a changed digest and explain the two outcomes.

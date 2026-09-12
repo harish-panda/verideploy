@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Header, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from verideploy.api.dependencies import RequestIdentity, request_identity
@@ -45,8 +45,24 @@ def create_workload(data: WorkloadCreate, session: DB, identity: Identity):
 
 
 @router.post("/releases", response_model=ReleaseRead, status_code=status.HTTP_201_CREATED)
-def create_release(data: ReleaseCreate, session: DB, identity: Identity):
-    return service.create_release(session, identity, data)
+def create_release(
+    data: ReleaseCreate,
+    session: DB,
+    identity: Identity,
+    response: Response,
+    idempotency_key: Annotated[
+        str,
+        Header(
+            alias="Idempotency-Key",
+            min_length=8,
+            max_length=128,
+            pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]+$",
+        ),
+    ],
+):
+    release, replayed = service.create_release(session, identity, data, idempotency_key)
+    response.headers["Idempotency-Replayed"] = str(replayed).lower()
+    return release
 
 
 @router.post("/releases/{release_id}/evidence", response_model=EvidenceRead)

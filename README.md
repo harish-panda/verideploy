@@ -41,6 +41,8 @@ python3 -m venv .venv
 
 Open `http://localhost:8000/docs` for the interactive API contract. Protected Phase 1 routes currently require `X-Tenant-ID` and `X-Actor-ID` development headers; this is not the final authentication mechanism.
 
+Release creation also requires an `Idempotency-Key` header. Reuse the same key only when retrying the identical request; generate a new key for a new intended release.
+
 Database schemas are versioned with Alembic. Inspect or apply revisions with:
 
 ```bash

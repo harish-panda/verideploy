@@ -17,6 +17,9 @@ These tests execute real HTTP requests through FastAPI routing, Pydantic validat
 | Workload ownership | Project from another tenant | Non-leaking `404` |
 | Release identity | Valid SHA/digest; malformed SHA; mutable/short digest | `201` or `422` |
 | Release conflict | Same workload and artifact digest | Explainable `409` |
+| Release retry | Same tenant, key and request | Original release with `Idempotency-Replayed: true` |
+| Idempotency misuse | Same tenant and key with changed request | Explainable `409` |
+| Concurrent retry | Two simultaneous requests with the same key | One release ID; one original and one replay |
 | Evidence schema | Missing, wrong-type or negative kind-specific values | `422` |
 | Evidence update | Same release/kind submitted again | Replace singleton and audit change |
 | Fail closed | Missing or unavailable mandatory evidence | `blocked` |
@@ -29,20 +32,18 @@ These tests execute real HTTP requests through FastAPI routing, Pydantic validat
 
 ## Current Result
 
-- 33 tests passed
+- 50 tests passed
 - 96% statement coverage
 - Ruff lint and format checks passed
-- Duplicate tenant regression covered
+- Concurrent retry case also passed five consecutive focused runs
 
 Coverage is a signal, not proof of correctness. Assertions, boundary selection, mutation testing and integration environments determine test strength.
 
 ## Remaining Before Phase 1 Exit
 
 - PostgreSQL integration and row-level-security tests
-- Alembic upgrade/downgrade tests
 - OIDC token validation, expiry, issuer, audience and role tests
 - Approval separation-of-duty tests
-- Idempotency and concurrent-request tests
 - Worker retry, poison-job and unavailable-dependency tests
 - Pagination, filtering and rate/size-limit tests when those contracts exist
 - Browser E2E and accessibility tests for the portal
@@ -51,4 +52,3 @@ Coverage is a signal, not proof of correctness. Assertions, boundary selection, 
 ## Test Maintenance Rule
 
 Every API defect receives a failing regression test before or with the fix. Every new endpoint adds happy-path, validation, authorization, tenant-isolation, conflict/state and dependency-failure cases as applicable.
-

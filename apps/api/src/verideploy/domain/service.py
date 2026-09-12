@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
+from hashlib import sha256
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -12,6 +13,7 @@ from verideploy.domain.models import (
     AuditEvent,
     Decision,
     Evidence,
+    IdempotencyRecord,
     Project,
     Release,
     RuleResult,
@@ -123,7 +125,62 @@ def create_workload(session: Session, identity: RequestIdentity, data: WorkloadC
     return workload
 
 
-def create_release(session: Session, identity: RequestIdentity, data: ReleaseCreate) -> Release:
+def release_request_hash(data: ReleaseCreate) -> str:
+    canonical_request = data.model_dump_json(exclude_none=False)
+    return sha256(canonical_request.encode()).hexdigest()
+
+
+def idempotency_conflict() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={
+            "code": "idempotency_key_reused",
+            "message": "This Idempotency-Key was already used with a different request.",
+        },
+    )
+
+
+def replayed_release(
+    session: Session,
+    identity: RequestIdentity,
+    idempotency_key: str,
+    request_hash: str,
+) -> Release | None:
+    record = session.scalar(
+        select(IdempotencyRecord).where(
+            IdempotencyRecord.tenant_id == identity.tenant_id,
+            IdempotencyRecord.operation == "release.create",
+            IdempotencyRecord.key == idempotency_key,
+        )
+    )
+    if record is None:
+        return None
+    if record.request_hash != request_hash:
+        raise idempotency_conflict()
+    release = session.scalar(
+        select(Release).where(
+            Release.id == record.resource_id,
+            Release.tenant_id == identity.tenant_id,
+        )
+    )
+    if release is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"code": "idempotency_target_missing", "message": "Stored release is missing."},
+        )
+    return release
+
+
+def create_release(
+    session: Session,
+    identity: RequestIdentity,
+    data: ReleaseCreate,
+    idempotency_key: str,
+) -> tuple[Release, bool]:
+    request_hash = release_request_hash(data)
+    replay = replayed_release(session, identity, idempotency_key, request_hash)
+    if replay is not None:
+        return replay, True
     workload = session.scalar(
         select(Workload).where(
             Workload.id == data.workload_id, Workload.tenant_id == identity.tenant_id
@@ -140,15 +197,35 @@ def create_release(session: Session, identity: RequestIdentity, data: ReleaseCre
         created_by=identity.actor_id,
     )
     session.add(release)
-    with translate_conflict(
-        session,
-        code="release_artifact_conflict",
-        message="A release for this workload and artifact digest already exists.",
-    ):
+    try:
         session.flush()
         audit(session, identity, "release.created", release, {"digest": release.artifact_digest})
+        session.add(
+            IdempotencyRecord(
+                tenant_id=identity.tenant_id,
+                actor_id=identity.actor_id,
+                operation="release.create",
+                key=idempotency_key,
+                request_hash=request_hash,
+                resource_type="release",
+                resource_id=release.id,
+            )
+        )
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        replay = replayed_release(session, identity, idempotency_key, request_hash)
+        if replay is not None:
+            return replay, True
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "release_artifact_conflict",
+                "message": "A release for this workload and artifact digest already exists.",
+            },
+        ) from error
     session.refresh(release)
-    return release
+    return release, False
 
 
 def get_release(session: Session, identity: RequestIdentity, release_id: str) -> Release:

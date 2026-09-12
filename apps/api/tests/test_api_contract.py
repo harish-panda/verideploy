@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from conftest import upload_evidence
 from test_release_flow import all_safe_evidence
@@ -88,7 +90,7 @@ def test_release_identity_validation_rejects_mutable_or_malformed_values(client,
 def test_duplicate_artifact_release_returns_conflict(client, headers, release):
     response = client.post(
         "/api/v1/releases",
-        headers=headers,
+        headers={**headers, "Idempotency-Key": "different-release-001"},
         json={
             "workload_id": release["workload_id"],
             "commit_sha": "d" * 40,
@@ -97,6 +99,80 @@ def test_duplicate_artifact_release_returns_conflict(client, headers, release):
     )
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "release_artifact_conflict"
+
+
+def test_release_creation_requires_idempotency_key(client, headers):
+    response = client.post(
+        "/api/v1/releases",
+        headers=headers,
+        json={
+            "workload_id": "unknown",
+            "commit_sha": "a" * 40,
+            "artifact_digest": f"sha256:{'b' * 64}",
+        },
+    )
+    assert response.status_code == 422
+    assert any(error["loc"][-1] == "Idempotency-Key" for error in response.json()["detail"])
+
+
+def test_release_creation_replays_same_key_and_payload(client, headers, release):
+    response = client.post(
+        "/api/v1/releases",
+        headers={**headers, "Idempotency-Key": "fixture-release-001"},
+        json={
+            "workload_id": release["workload_id"],
+            "commit_sha": release["commit_sha"],
+            "artifact_digest": release["artifact_digest"],
+        },
+    )
+    assert response.status_code == 201
+    assert response.headers["Idempotency-Replayed"] == "true"
+    assert response.json()["id"] == release["id"]
+
+
+def test_release_creation_rejects_key_reuse_with_different_payload(client, headers, release):
+    response = client.post(
+        "/api/v1/releases",
+        headers={**headers, "Idempotency-Key": "fixture-release-001"},
+        json={
+            "workload_id": release["workload_id"],
+            "commit_sha": "d" * 40,
+            "artifact_digest": f"sha256:{'e' * 64}",
+        },
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "idempotency_key_reused"
+
+
+def test_concurrent_release_retries_create_one_resource(client, headers):
+    project = client.post(
+        "/api/v1/projects",
+        headers=headers,
+        json={"slug": "race", "name": "Race", "repository_url": "https://example.com/race"},
+    ).json()
+    workload = client.post(
+        "/api/v1/workloads",
+        headers=headers,
+        json={"project_id": project["id"], "name": "Race API", "workload_type": "application"},
+    ).json()
+    request = {
+        "workload_id": workload["id"],
+        "commit_sha": "f" * 40,
+        "artifact_digest": f"sha256:{'a' * 64}",
+    }
+    retry_headers = {**headers, "Idempotency-Key": "concurrent-release-001"}
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        responses = list(
+            executor.map(
+                lambda _: client.post("/api/v1/releases", headers=retry_headers, json=request),
+                range(2),
+            )
+        )
+
+    assert [response.status_code for response in responses] == [201, 201]
+    assert len({response.json()["id"] for response in responses}) == 1
+    assert {response.headers["Idempotency-Replayed"] for response in responses} == {"false", "true"}
 
 
 @pytest.mark.parametrize(

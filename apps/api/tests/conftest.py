@@ -49,7 +49,7 @@ def release(client, headers):
     ).json()
     response = client.post(
         "/api/v1/releases",
-        headers=headers,
+        headers={**headers, "Idempotency-Key": "fixture-release-001"},
         json={
             "workload_id": workload["id"],
             "commit_sha": "a" * 40,
