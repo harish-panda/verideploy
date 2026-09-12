@@ -238,6 +238,17 @@ def get_release(session: Session, identity: RequestIdentity, release_id: str) ->
     return release
 
 
+def list_releases(session: Session, identity: RequestIdentity) -> list[Release]:
+    assert_tenant(session, identity)
+    return list(
+        session.scalars(
+            select(Release)
+            .where(Release.tenant_id == identity.tenant_id)
+            .order_by(Release.created_at.desc())
+        )
+    )
+
+
 def enqueue_evaluation(
     session: Session, identity: RequestIdentity, release_id: str
 ) -> BackgroundJob:

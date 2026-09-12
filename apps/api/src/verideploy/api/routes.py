@@ -138,6 +138,11 @@ def release_detail(release_id: str, session: DB, identity: ReaderIdentity):
     )
 
 
+@router.get("/releases", response_model=list[ReleaseRead])
+def releases(session: DB, identity: ReaderIdentity):
+    return service.list_releases(session, identity)
+
+
 @router.get("/audit-events", response_model=list[AuditEventRead])
 def audit_events(session: DB, identity: ReaderIdentity):
     service.assert_tenant(session, identity)

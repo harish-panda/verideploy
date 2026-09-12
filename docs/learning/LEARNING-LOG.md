@@ -75,3 +75,10 @@ This is a living record. A concept is marked complete only after Harish implemen
 - **Purpose:** Understand why long-running work leaves the HTTP request, why job state belongs in the database, and why worker failures must not leak exception details.
 - **Files:** `jobs.py`, `domain/models.py`, `domain/service.py`, `migrations/versions/0004_background_jobs.py`, `test_jobs.py`
 - **Practice:** Queue an evaluation, inspect its completed record, force the tested failure path, and explain how a future Redis adapter can call the same runner.
+
+### L-11 Portal and End-to-End Proof
+
+- **Status:** Ready for Harish review - implementation and live browser proof exist
+- **Purpose:** Trace a user action across React, typed API calls, FastAPI, persistence, background work, policy and the audit trail.
+- **Files:** `apps/portal/`, `test_postgres_integration.py`, `docs/evidence/PHASE-1-VERIFICATION.md`
+- **Practice:** Run one safe and one blocked release from the portal, identify the network calls, and explain how the visible decision maps to stored evidence and audit events.

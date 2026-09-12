@@ -19,14 +19,14 @@ Accept a release, store evidence, evaluate policy, explain a decision, and recor
 - [x] Dockerfile, PostgreSQL Compose service and initial CI
 - [x] Persistent local SQLite profile and presentation backup/restore workflow
 - [x] Alembic migration baseline with upgrade/downgrade/parity test
-- [ ] PostgreSQL integration validation
+- [x] PostgreSQL 17 migration, parity, decision-flow and isolation validation
 - [x] OIDC-compatible authentication and role enforcement
 - [x] Release-transition enforcement and idempotent evaluation per evidence revision
 - [x] Release-create idempotency key and concurrent retry validation
 - [x] Durable background evaluation interface with local dispatcher
-- [ ] Production-quality demonstration portal following the frontend quality standard
-- [ ] Phase 1 learning outcomes practiced and recorded
-- [ ] API snapshot, screenshots and evidence bundle
+- [x] Production-quality demonstration portal following the frontend quality standard
+- [ ] Harish Phase 1 learning review and explanation sign-off
+- [x] API snapshot, live screenshots and evidence bundle
 
 ## Exit Criteria
 
@@ -38,4 +38,4 @@ Tests, API snapshot, decision screenshots, isolation evidence, and audit records
 
 ## Current Validation
 
-Sixty-three tests pass with 96% statement coverage. Validation, OIDC-compatible token checks, RBAC, conflicts, policies, lifecycle transitions, durable evaluation jobs, evidence-revision invalidation, concurrent release retries, isolation, recovery and migration round trips are automated. PostgreSQL/RLS and browser E2E remain tied to upcoming implementations, so this is not yet the Phase 1 exit gate.
+The Phase 1 engineering exit gate passed on 2026-09-12. Sixty-four local Python tests pass with 96% statement coverage; the PostgreSQL 17 integration test also passes when its disposable profile is enabled. Portal lint, component tests and strict production build pass. Three Chrome browser tests pass, including a live safe-and-blocked API flow, desktop keyboard focus and mobile layout. Harish's personal learning sign-off remains intentionally open because it requires his explanation, not generated code.

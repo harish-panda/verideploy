@@ -37,6 +37,8 @@ node_modules/
 .pnpm-store/
 coverage/
 .vite/
+test-results/
+playwright-report/
 
 # Terraform
 .terraform/

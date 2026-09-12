@@ -11,3 +11,14 @@ def test_other_tenant_cannot_read_release(client, release):
 def test_missing_tenant_context_is_rejected(client):
     response = client.get("/api/v1/audit-events")
     assert response.status_code == 401
+
+
+def test_release_list_contains_only_current_tenant(client, headers, release):
+    beta = client.post("/api/v1/tenants", json={"slug": "list-beta", "name": "List Beta"}).json()
+    beta_headers = {"X-Tenant-ID": beta["id"], "X-Actor-ID": "beta", "X-Role": "viewer"}
+
+    alpha_releases = client.get("/api/v1/releases", headers=headers).json()
+    beta_releases = client.get("/api/v1/releases", headers=beta_headers).json()
+
+    assert [item["id"] for item in alpha_releases] == [release["id"]]
+    assert beta_releases == []

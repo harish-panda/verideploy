@@ -55,3 +55,4 @@ Each data view defines loading, empty, partial, stale, unauthorized, forbidden, 
 - [ ] Components use shared tokens and patterns
 - [ ] Tests, screenshots and documentation are current
 
+The completed Phase 1 assessment is recorded in `PHASE-1-PORTAL-REVIEW.md`. Later deployment and policy screens repeat this checklist when their controls are implemented.

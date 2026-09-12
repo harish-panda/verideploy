@@ -14,5 +14,8 @@ Do not commit secrets, unnecessary raw data, or very large generated files.
 | E-0106 | 1 | Identical and concurrent release retries create one resource | Pytest | `test_api_contract.py`; concurrency case repeated 5 times; 50 passed | 2026-09-12 | Done |
 | E-0107 | 1 | Signed identity claims and endpoint roles fail closed | Pytest | `test_auth.py`; 59 passed | 2026-09-12 | Done |
 | E-0108 | 1 | Evaluation work persists success or redacted failure state | Pytest | `test_jobs.py`; 63 passed | 2026-09-12 | Done |
+| E-0109 | 1 | PostgreSQL 17 matches models and completes an isolated release flow | Pytest/PostgreSQL | `test_postgres_integration.py`; 1 passed | 2026-09-12 | Done |
+| E-0110 | 1 | Portal renders explainable decisions at desktop and mobile widths | React/Playwright | 2 component tests; 3 Chrome tests; `screenshots/` | 2026-09-12 | Done |
+| E-0111 | 1 | Phase 1 API contract and engineering exit proof are retained | OpenAPI/verification | `openapi-phase1.json`; `PHASE-1-VERIFICATION.md` | 2026-09-12 | Done |
 
 Capture tests, CI runs, SBOM and scan reports, signatures, policies, screenshots, diagrams, deployment and rollback timelines, metrics, isolation tests, resource observations, and demo recordings.

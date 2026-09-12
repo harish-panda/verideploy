@@ -21,7 +21,7 @@ VeriDeploy is a final-semester project focused on preventing unsafe releases of 
 
 ## Current status
 
-Phase 0 is complete. Phase 1 — Core Release-Safety Vertical Slice is in progress.
+Phase 0 and the Phase 1 engineering exit gate are complete. Harish's Phase 1 explanation review remains open before Phase 2 begins.
 
 ## Start here
 
@@ -74,4 +74,26 @@ Run validation:
 .venv/bin/ruff check .
 .venv/bin/ruff format --check .
 .venv/bin/pytest --cov=verideploy --cov-report=term-missing
+```
+
+## Run the Phase 1 portal
+
+Keep the API running, then use a second terminal:
+
+```bash
+cd apps/portal
+npm install
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`. The Vite development proxy connects to the API at `127.0.0.1:8000`. To run the containerized PostgreSQL, API and production-built portal together, use `docker compose up --build` and open `http://127.0.0.1:3000`.
+
+Portal validation:
+
+```bash
+cd apps/portal
+npm run lint
+npm run test
+npm run build
+npm run test:e2e
 ```

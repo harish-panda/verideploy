@@ -2,6 +2,8 @@
 
 - **Frontend:** Next.js, TypeScript, Tailwind CSS, accessible component primitives
 - **API:** Python 3.13, FastAPI, Pydantic, SQLAlchemy, Alembic
+- **Portal:** React 19, TypeScript 6, Vite 8, Lucide, semantic CSS design tokens
+- **Portal testing:** Vitest, Testing Library, Playwright with installed Chrome
 - **Workers:** Python workers with Redis-backed processing; library chosen through an ADR
 - **Database:** PostgreSQL with tenant scoping and selected row-level security
 - **Authentication:** OIDC/OAuth 2.1; local provider chosen during planning
@@ -17,4 +19,3 @@
 - **Documentation:** Markdown, Mermaid-compatible diagrams, ADRs, OpenAPI, and generated evidence
 
 The MVP uses a modular monolith. Microservices are a future scaling choice, not a semester requirement.
-

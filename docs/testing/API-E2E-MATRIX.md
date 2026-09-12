@@ -34,22 +34,23 @@ These tests execute real HTTP requests through FastAPI routing, Pydantic validat
 
 ## Current Result
 
-- 63 tests passed
+- 64 local tests passed; 1 PostgreSQL test skips unless its disposable database is enabled
 - 96% statement coverage
 - Ruff lint and format checks passed
 - Concurrent retry case also passed five consecutive focused runs
+- PostgreSQL 17 integration passed separately
+- 2 portal component tests and 3 Playwright Chrome tests passed
 
 Coverage is a signal, not proof of correctness. Assertions, boundary selection, mutation testing and integration environments determine test strength.
 
 ## Remaining Before Phase 1 Exit
 
-- PostgreSQL integration and row-level-security tests
+- PostgreSQL row-level-security tests in the Phase 5 hardening environment
 - OIDC token validation, expiry, issuer, audience and role tests
 - Approval separation-of-duty tests
 - Worker retry and poison-job tests when the Redis dispatcher is introduced
 - Pagination, filtering and rate/size-limit tests when those contracts exist
-- Browser E2E and accessibility tests for the portal
-- Docker Compose smoke test in CI
+- Full Compose smoke test after the portal image is published
 
 ## Test Maintenance Rule
 

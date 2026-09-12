@@ -29,6 +29,8 @@ IDs alone never authorize access. List endpoints paginate and filter. Mutations 
 
 Current `POST /releases` requests require an `Idempotency-Key` of 8 to 128 URL-safe characters. An identical retry returns the original release with `Idempotency-Replayed: true`. Reusing the key for a different request returns `409 idempotency_key_reused`. Keys are isolated by tenant and operation.
 
+Current `GET /releases` returns the authenticated tenant's release cases newest first. `GET /releases/{releaseId}` includes evidence and versioned decisions for portal inspection.
+
 Bearer tokens must provide valid `iss`, `aud`, `exp`, `sub`, `tenant_id` and `role` claims. Viewer identities are read-only. CI identities can submit releases and evidence but cannot modify the project or workload registry.
 
 `POST /releases/{releaseId}/evaluation-jobs` accepts evaluation work with `202`; `GET /jobs/{jobId}` returns tenant-scoped queued, running, succeeded or failed state. Failures expose stable codes rather than internal exception text.

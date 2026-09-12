@@ -1,8 +1,8 @@
 # Project Status
 
 **Last updated:** 2026-09-12  
-**Current phase:** Phase 1 — Core Release-Safety Vertical Slice
-**Coding status:** In progress
+**Current phase:** Phase 1 engineering complete; learning review pending
+**Coding status:** Phase 1 feature freeze
 **Development mode:** Learner-led pairing; Codex acts as senior engineer, teacher and reviewer
 **Repository:** `main`, connected to `origin`
 
@@ -36,14 +36,16 @@
 - Release creation requires a tenant-scoped idempotency key; identical and concurrent retries reuse one release while mismatched reuse returns `409`
 - OIDC-compatible bearer adapter validates signature, issuer, audience, expiry, subject, tenant and role; endpoint RBAC denies unauthorized mutations
 - Durable evaluation jobs expose queued, running, succeeded and failed states; the local dispatcher redacts failure details and retains tenant-scoped status
+- PostgreSQL 17 migration, schema parity, approved-decision flow and cross-tenant denial passed in the disposable integration profile
+- Responsive React/TypeScript portal demonstrates safe and blocked releases, explanations, remediation, evidence and audit history
+- Live Chrome test drove the portal through the real FastAPI, SQLite, job and policy stack; OpenAPI and screenshots are retained as evidence
 - Persistent local SQLite data profile with tested backup and restore commands
 - Initial transparent VeriDeploy brand logo added for the portal, README, report and presentation
 
-## Remaining Phase 1 Work
+## Remaining Phase 1 Sign-Off
 
-- Minimal portal for the safe and blocked demonstrations
-- OpenAPI snapshot, screenshots and final Phase 1 evidence
-- PostgreSQL/RLS and browser E2E suites as those boundaries are implemented
+- Harish completes the Phase 1 explanation review in `docs/learning/PHASE-1-REVIEW.md`
+- PostgreSQL row-level security remains Phase 5 hardening; Phase 1 proves application tenant scoping and PostgreSQL compatibility
 
 ## Blockers
 
@@ -51,7 +53,7 @@
 
 ## Next Authorized Work
 
-Continue the Phase 1 vertical slice; do not start Phase 2 scanner integrations.
+Do not add Phase 1 features. Rehearse the learning review, then start Phase 2 scanner integrations after Harish confirms the Phase 1 flow.
 
 ## Phase 0 Result
 
