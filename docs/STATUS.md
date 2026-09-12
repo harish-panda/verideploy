@@ -27,6 +27,7 @@
 - Fail-closed missing evidence behavior and rule-level remediation
 - Dockerfile, PostgreSQL Compose configuration and GitHub Actions CI
 - Seven passing tests with 98% statement coverage, including cross-tenant denial
+- Persistent local SQLite data profile with tested backup and restore commands
 
 ## Remaining Phase 1 Work
 

@@ -7,5 +7,6 @@ Do not commit secrets, unnecessary raw data, or very large generated files.
 | E-0001 | 0 | Codex repository foundation exists | Git commit | `b6407c6` | 2026-09-12 | Done |
 | E-0002 | 0 | Phase 0 requirements, architecture and plans are complete | Git commit | `c309522` | 2026-09-12 | Done |
 | E-0101 | 1 | Initial control-plane policy and tenant-isolation tests pass | Pytest/coverage | 7 passed; 98% statement coverage | 2026-09-12 | Done |
+| E-0102 | 1 | Local presentation database survives a backup/restore round trip | Pytest | `test_db_admin.py` | 2026-09-12 | Done |
 
 Capture tests, CI runs, SBOM and scan reports, signatures, policies, screenshots, diagrams, deployment and rollback timelines, metrics, isolation tests, resource observations, and demo recordings.

@@ -37,7 +37,16 @@ python3 -m venv .venv
 
 Open `http://localhost:8000/docs` for the interactive API contract. Protected Phase 1 routes currently require `X-Tenant-ID` and `X-Actor-ID` development headers; this is not the final authentication mechanism.
 
-To use PostgreSQL in containers:
+The default database is persistent local SQLite at `.local/data/verideploy.db`, outside Docker. Manage presentation backups with:
+
+```bash
+.venv/bin/python -m verideploy.db_admin info
+.venv/bin/python -m verideploy.db_admin backup --output .local/backups/pre-presentation.db
+```
+
+See [`docs/operations/LOCAL-DATA-AND-BACKUP.md`](docs/operations/LOCAL-DATA-AND-BACKUP.md) before restoring or preparing the final demo.
+
+To perform PostgreSQL compatibility and later row-level-security testing:
 
 ```bash
 docker compose up --build

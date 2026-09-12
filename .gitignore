@@ -18,6 +18,7 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.coverage*
 .ruff_cache/
 .mypy_cache/
 .venv/
@@ -26,6 +27,9 @@ dist/
 build/
 *.egg-info/
 *.db
+
+# Persistent local runtime data and presentation backups
+.local/
 
 # Node.js
 node_modules/

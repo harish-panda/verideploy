@@ -15,6 +15,7 @@ Accept a release, store evidence, evaluate policy, explain a decision, and recor
 - [x] Fail-closed missing evidence
 - [x] Tenant-isolation and audit tests
 - [x] Dockerfile, PostgreSQL Compose service and initial CI
+- [x] Persistent local SQLite profile and presentation backup/restore workflow
 - [ ] Alembic migration baseline
 - [ ] PostgreSQL integration validation
 - [ ] OIDC-compatible authentication and role enforcement

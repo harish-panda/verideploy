@@ -1,0 +1,51 @@
+# Local Data and Presentation Backup
+
+## Recommended Mode
+
+Development and the presentation use the file-backed SQLite database at `.local/data/verideploy.db`. It runs outside Docker and persists across API restarts, container rebuilds, `docker compose down`, Docker image cleanup and Git operations. The `.local/` directory is ignored by Git because it may contain private tenant and evidence data.
+
+PostgreSQL remains available through Compose for integration validation and later row-level-security tests. SQLite does not implement PostgreSQL RLS, so it cannot be the only database used for security verification.
+
+## Check the Database
+
+```bash
+.venv/bin/python -m verideploy.db_admin info
+```
+
+## Create a Consistent Backup
+
+Stop active write operations, then run:
+
+```bash
+.venv/bin/python -m verideploy.db_admin backup
+```
+
+The command uses SQLite's online backup API and writes a timestamped copy to `.local/backups/`. To create a named presentation checkpoint:
+
+```bash
+.venv/bin/python -m verideploy.db_admin backup \
+  --output .local/backups/pre-presentation.db
+```
+
+Copy the named backup to an external drive or private cloud folder before the presentation. Do not commit it to Git.
+
+## Restore
+
+Stop the API first. Restoring replaces the current logical database contents:
+
+```bash
+.venv/bin/python -m verideploy.db_admin restore \
+  .local/backups/pre-presentation.db
+```
+
+Immediately run `info`, start the API and verify the main demo records.
+
+## Presentation Safety Checklist
+
+1. Create and verify the final demo tenants and scenarios.
+2. Stop writes and create `pre-presentation.db`.
+3. Copy the backup outside the laptop repository.
+4. Rehearse one restore before presentation day.
+5. Keep a JSON evidence/demo fixture as a second recovery path.
+6. Do not run Docker volume-pruning or delete `.local/` before the presentation.
+

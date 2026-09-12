@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="VERIDEPLOY_", env_file=".env", extra="ignore")
 
-    database_url: str = "sqlite:///./verideploy.db"
+    database_url: str = "sqlite:///./.local/data/verideploy.db"
     environment: str = "development"
     log_level: str = "INFO"
 
