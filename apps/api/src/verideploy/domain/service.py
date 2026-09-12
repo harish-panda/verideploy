@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from verideploy.api.dependencies import RequestIdentity
 from verideploy.domain.enums import ReleaseState
+from verideploy.domain.lifecycle import transition
 from verideploy.domain.models import (
     AuditEvent,
     Decision,
@@ -189,8 +190,37 @@ def add_evidence(
         )
         session.add(evidence)
         action = "evidence.added"
+    previous_state = release.state
+    release.evidence_revision += 1
+    if ReleaseState(release.state) in {
+        ReleaseState.APPROVED,
+        ReleaseState.WARNING,
+        ReleaseState.BLOCKED,
+    }:
+        release.state = transition(release.state, ReleaseState.EVIDENCE_PENDING)
     session.flush()
-    audit(session, identity, action, evidence, {"release_id": release.id, "kind": data.kind.value})
+    audit(
+        session,
+        identity,
+        action,
+        evidence,
+        {
+            "release_id": release.id,
+            "kind": data.kind.value,
+            "evidence_revision": release.evidence_revision,
+        },
+    )
+    if release.state != previous_state:
+        audit(
+            session,
+            identity,
+            "release.decision_invalidated",
+            release,
+            {
+                "previous_state": previous_state,
+                "evidence_revision": release.evidence_revision,
+            },
+        )
     session.commit()
     session.refresh(evidence)
     return evidence
@@ -198,7 +228,19 @@ def add_evidence(
 
 def evaluate_release(session: Session, identity: RequestIdentity, release_id: str) -> Decision:
     release = get_release(session, identity, release_id)
-    release.state = ReleaseState.EVALUATING.value
+    latest_decision = session.scalar(
+        select(Decision)
+        .where(
+            Decision.release_id == release.id,
+            Decision.tenant_id == identity.tenant_id,
+            Decision.evidence_revision == release.evidence_revision,
+        )
+        .order_by(Decision.decided_at.desc())
+    )
+    if latest_decision is not None:
+        return latest_decision
+
+    release.state = transition(release.state, ReleaseState.EVALUATING)
     evidence = list(
         session.scalars(
             select(Evidence).where(
@@ -215,6 +257,7 @@ def evaluate_release(session: Session, identity: RequestIdentity, release_id: st
     decision = Decision(
         tenant_id=identity.tenant_id,
         release_id=release.id,
+        evidence_revision=release.evidence_revision,
         outcome=outcome.value,
         summary=summary,
     )
@@ -232,7 +275,7 @@ def evaluate_release(session: Session, identity: RequestIdentity, release_id: st
                 remediation=rule.remediation,
             )
         )
-    release.state = outcome.value
+    release.state = transition(release.state, ReleaseState(outcome.value))
     audit(
         session,
         identity,

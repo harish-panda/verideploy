@@ -60,3 +60,5 @@ Back up before applying a new revision:
 ```
 
 `upgrade` executes schema changes. `stamp` only records a revision and is safe solely after verifying an existing schema already matches that revision.
+
+Revision `0002_evidence_revision` adds a monotonically increasing evidence version to each release and records that version on each decision. This prevents a retry from creating duplicate decisions and prevents a decision from silently remaining valid after its evidence changes.

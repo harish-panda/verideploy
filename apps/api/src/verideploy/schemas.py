@@ -116,6 +116,7 @@ class DecisionRead(ORMModel):
     id: str
     release_id: str
     policy_version: str
+    evidence_revision: int
     outcome: str
     summary: str
     decided_at: datetime
@@ -129,6 +130,7 @@ class ReleaseRead(ORMModel):
     commit_sha: str
     artifact_digest: str
     state: str
+    evidence_revision: int
     created_by: str
     created_at: datetime
 

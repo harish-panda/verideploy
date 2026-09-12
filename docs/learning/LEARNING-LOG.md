@@ -47,3 +47,10 @@ This is a living record. A concept is marked complete only after Harish implemen
 - **Files:** `alembic.ini`, `migrations/`, `verideploy/migrations.py`, `test_migrations.py`
 - **Observed transition:** The pre-Alembic local database matched model metadata, was backed up and then stamped at `0001_initial_schema` without recreating its tables.
 - **Practice:** Run `alembic current`, inspect history, migrate a temporary database down to base and back to head, then explain why stamping is not the same as upgrading.
+
+### L-07 Release Lifecycle and Idempotent Evaluation
+
+- **Status:** Ready to learn - implementation and tests exist
+- **Purpose:** Understand legal state transitions, why changed evidence makes a decision stale, and why retries must not create duplicate decisions.
+- **Files:** `domain/lifecycle.py`, `domain/service.py`, `migrations/versions/0002_evidence_revision.py`, `test_lifecycle.py`, `test_release_flow.py`
+- **Practice:** Evaluate a safe release twice, verify the decision ID is unchanged, replace vulnerability evidence, and explain why the release returns to `evidence_pending`.

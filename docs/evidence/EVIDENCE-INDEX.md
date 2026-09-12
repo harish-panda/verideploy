@@ -10,5 +10,6 @@ Do not commit secrets, unnecessary raw data, or very large generated files.
 | E-0102 | 1 | Local presentation database survives a backup/restore round trip | Pytest | `test_db_admin.py` | 2026-09-12 | Done |
 | E-0103 | 1 | API contract, conflict, validation, policy and isolation matrix passes | Pytest/coverage | 33 passed; 96% statement coverage | 2026-09-12 | Done |
 | E-0104 | 1 | Schema upgrades, matches models, downgrades and upgrades again | Alembic/Pytest | `test_migrations.py`; revision `0001_initial_schema` | 2026-09-12 | Done |
+| E-0105 | 1 | Stale decisions are invalidated and unchanged evidence is evaluated once | Pytest | `test_lifecycle.py`, `test_release_flow.py`; 46 passed | 2026-09-12 | Done |
 
 Capture tests, CI runs, SBOM and scan reports, signatures, policies, screenshots, diagrams, deployment and rollback timelines, metrics, isolation tests, resource observations, and demo recordings.

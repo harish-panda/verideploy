@@ -26,7 +26,7 @@ def test_initial_migration_upgrade_downgrade_and_reupgrade(tmp_path):
     assert DOMAIN_TABLES <= set(inspect(engine).get_table_names())
     with engine.connect() as connection:
         revision = connection.scalar(text("SELECT version_num FROM alembic_version"))
-        assert revision == "0001_initial_schema"
+        assert revision == "0002_evidence_revision"
         assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
 
     command.downgrade(config, "base")

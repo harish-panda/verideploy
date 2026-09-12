@@ -71,3 +71,40 @@ def test_audit_trail_records_release_workflow(client, headers, release):
         "evidence.added",
         "release.evaluated",
     } <= actions
+
+
+def test_repeated_evaluation_reuses_decision_for_same_evidence(client, headers, release):
+    all_safe_evidence(client, headers, release["id"])
+
+    first = client.post(f"/api/v1/releases/{release['id']}/evaluate", headers=headers).json()
+    second = client.post(f"/api/v1/releases/{release['id']}/evaluate", headers=headers).json()
+    detail = client.get(f"/api/v1/releases/{release['id']}", headers=headers).json()
+
+    assert second["id"] == first["id"]
+    assert second["evidence_revision"] == 4
+    assert len(detail["decisions"]) == 1
+
+
+def test_new_evidence_invalidates_decision_and_requires_reevaluation(client, headers, release):
+    all_safe_evidence(client, headers, release["id"])
+    first = client.post(f"/api/v1/releases/{release['id']}/evaluate", headers=headers).json()
+
+    upload_evidence(
+        client,
+        headers,
+        release["id"],
+        "vulnerability_scan",
+        {"critical": 1, "high": 0},
+    )
+    invalidated = client.get(f"/api/v1/releases/{release['id']}", headers=headers).json()
+    second = client.post(f"/api/v1/releases/{release['id']}/evaluate", headers=headers).json()
+
+    assert invalidated["state"] == "evidence_pending"
+    assert invalidated["evidence_revision"] == 5
+    assert second["id"] != first["id"]
+    assert second["evidence_revision"] == 5
+    assert second["outcome"] == "blocked"
+    actions = {
+        event["action"] for event in client.get("/api/v1/audit-events", headers=headers).json()
+    }
+    assert "release.decision_invalidated" in actions

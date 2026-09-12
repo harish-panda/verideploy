@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from verideploy.database import Base
 
@@ -57,6 +57,7 @@ class Release(Base):
     commit_sha: Mapped[str] = mapped_column(String(64))
     artifact_digest: Mapped[str] = mapped_column(String(100))
     state: Mapped[str] = mapped_column(String(30), default="evidence_pending")
+    evidence_revision: Mapped[int] = mapped_column(Integer, default=0)
     created_by: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -81,6 +82,7 @@ class Decision(Base):
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
     release_id: Mapped[str] = mapped_column(ForeignKey("releases.id"), index=True)
     policy_version: Mapped[str] = mapped_column(String(30), default="phase1-v1")
+    evidence_revision: Mapped[int] = mapped_column(Integer)
     outcome: Mapped[str] = mapped_column(String(20))
     summary: Mapped[str] = mapped_column(String(500))
     decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
