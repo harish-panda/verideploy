@@ -81,4 +81,4 @@ This is a living record. A concept is marked complete only after Harish implemen
 - **Status:** Ready for Harish review - implementation and live browser proof exist
 - **Purpose:** Trace a user action across React, typed API calls, FastAPI, persistence, background work, policy and the audit trail.
 - **Files:** `apps/portal/`, `test_postgres_integration.py`, `docs/evidence/PHASE-1-VERIFICATION.md`, `docs/ux/DESIGN-SYSTEM.md`
-- **Practice:** Run one safe and one blocked release from the portal, switch and reload both themes, identify the network calls, and explain how the visible decision maps to stored evidence and audit events.
+- **Practice:** Run one safe and one blocked release from the portal, switch and reload both themes, identify the network calls, and explain how Artifact, Evidence, Policy and Promotion map to stored evidence, decisions and audit events.

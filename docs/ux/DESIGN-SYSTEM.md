@@ -13,6 +13,26 @@ References:
 - [UI Style Guide: Bento Box Grid](https://www.uistyleguide.com/style/bento-box-grid)
 - [UI UX Pro Max style catalog](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)
 
+## GitLab-Inspired Product Patterns
+
+VeriDeploy adapts a small set of proven GitLab product patterns while retaining its own brand, terminology and layout:
+
+- **Contextual navigation:** the sidebar groups release-safety destinations under one clear section.
+- **Context breadcrumb:** the top bar identifies the tenant, product area and selected release.
+- **Pipeline at a glance:** the selected release shows Artifact, Evidence, Policy and Promotion as a compact sequential status graph.
+- **Metadata badges:** short, system-generated states remain attached to the release they describe.
+- **Solid semantic status colors:** status uses predictable success, warning, danger, information and neutral roles in both modes.
+- **Status redundancy:** every result combines color, icon, label and outcome text.
+
+The pipeline is a presentation of existing release state. It does not invent jobs or claim deployment has occurred. A blocked policy therefore shows Promotion as **Stopped**, while an approved policy shows it as **Ready**.
+
+References:
+
+- [GitLab Pajamas navigation sidebar](https://design.gitlab.com/patterns/navigation-sidebar/)
+- [GitLab Pajamas badges](https://design.gitlab.com/components/badge/)
+- [GitLab Pajamas color and accessibility](https://design.gitlab.com/product-foundations/color/)
+- [GitLab CI/CD pipeline mini graphs](https://docs.gitlab.com/ci/pipelines/#pipeline-mini-graphs)
+
 ## Visual Hierarchy
 
 1. Release purpose and tenant context

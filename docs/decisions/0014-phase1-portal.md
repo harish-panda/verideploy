@@ -13,6 +13,8 @@ Use Bento Box Grid as the primary dashboard composition, with restrained Flat De
 
 Derive the interface palette from the VeriDeploy navy, teal and blue logo. Maintain separate semantic values for light and dark themes instead of inverting one palette. Persist the user's theme choice locally. Keep normal form fields at least 56 pixels high and primary actions at least 50 pixels high.
 
+Adapt selected GitLab Pajamas patterns without copying GitLab branding or page composition. Use context-specific sidebar grouping, a tenant-aware breadcrumb, compact metadata badges and a pipeline-style summary. Map the pipeline to VeriDeploy's own release-safety lifecycle: Artifact, Evidence, Policy and Promotion. Every stage pairs color with an icon, label and textual outcome.
+
 ## Consequences
 
 The portal remains responsive and presentation-friendly without a large UI framework or extra runtime service in development. The hierarchy is visually distinctive while dense decision, evidence and audit content remains predictable. The custom component layer requires deliberate accessibility maintenance, including automated theme contrast and control-size checks. OIDC login UX, routing for additional modules and deployment controls are added only when their backend capabilities exist.

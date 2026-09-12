@@ -147,6 +147,7 @@ function App() {
           <img className="brand-mark" src="/verideploy-logo.png" alt="VeriDeploy" />
           <button className="icon-button mobile-close" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X /></button>
         </div>
+        <p className="nav-section-label">Release safety</p>
         <nav>
           <a className="nav-item nav-item--active" href="#overview"><LayoutDashboard /> Overview</a>
           <a className="nav-item" href="#releases"><Rocket /> Releases <span>{releases.length}</span></a>
@@ -163,7 +164,7 @@ function App() {
       <div className="content-shell">
         <header className="topbar">
           <button className="icon-button menu-button" onClick={() => setMobileNav(true)} aria-label="Open navigation"><Menu /></button>
-          <div className="breadcrumb"><span>Control plane</span><ChevronRight /><strong>Overview</strong></div>
+          <div className="breadcrumb"><span>{context.name}</span><ChevronRight /><span>Release safety</span><ChevronRight /><strong>{selected ? `#${short(selected.id, 8)}` : 'Overview'}</strong></div>
           <div className="top-actions">
             <span className="connection"><i /> API connected</span>
             <button className="icon-button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Use ${theme === 'dark' ? 'light' : 'dark'} theme`}>
@@ -197,6 +198,7 @@ function App() {
               </button>
             </div>
           </section>
+          {selected && <ReleaseFlow release={selected} />}
           <section className="workspace-grid">
             <section className="panel releases-panel" id="releases" aria-labelledby="releases-title">
               <div className="panel-heading"><div><p className="eyebrow">Release queue</p><h2 id="releases-title">Recent candidates</h2></div><span className="record-count">{releases.length} records</span></div>
@@ -231,6 +233,67 @@ function App() {
 
 function Metric({ label, value, detail, icon, tone }: { label: string; value: number; detail: string; icon: ReactNode; tone: string }) {
   return <article className={`metric metric--${tone}`}><span className={`metric-icon metric-icon--${tone}`}>{icon}</span><div><span>{label}</span><strong>{value}</strong><small>{detail}</small></div></article>
+}
+
+function ReleaseFlow({ release }: { release: ReleaseDetail }) {
+  const decision = release.decisions.at(-1)
+  const policyTone = decision
+    ? decision.outcome === 'approved'
+      ? 'success'
+      : decision.outcome === 'warning'
+        ? 'warning'
+        : 'danger'
+    : release.state === 'evaluating'
+      ? 'running'
+      : 'pending'
+  const promotionTone = release.state === 'approved'
+    ? 'success'
+    : release.state === 'blocked'
+      ? 'danger'
+      : release.state === 'warning'
+        ? 'warning'
+        : 'pending'
+  const stages = [
+    { label: 'Artifact', detail: 'Bound', tone: 'success', icon: <Fingerprint /> },
+    {
+      label: 'Evidence',
+      detail: release.evidence.length ? `${release.evidence.length} signals` : 'Waiting',
+      tone: release.evidence.length ? 'success' : 'pending',
+      icon: <ListChecks />,
+    },
+    {
+      label: 'Policy',
+      detail: decision ? decision.outcome[0].toUpperCase() + decision.outcome.slice(1) : release.state === 'evaluating' ? 'Evaluating' : 'Waiting',
+      tone: policyTone,
+      icon: decision?.outcome === 'blocked' ? <ShieldX /> : <ShieldCheck />,
+    },
+    {
+      label: 'Promotion',
+      detail: release.state === 'approved' ? 'Ready' : release.state === 'blocked' ? 'Stopped' : release.state === 'warning' ? 'Review' : 'Waiting',
+      tone: promotionTone,
+      icon: <Rocket />,
+    },
+  ]
+
+  return (
+    <section className="release-flow-panel panel" aria-labelledby="release-flow-title">
+      <div className="flow-heading">
+        <div>
+          <p className="eyebrow">Release path</p>
+          <h2 id="release-flow-title">Safety pipeline <span>#{short(release.id, 8)}</span></h2>
+        </div>
+        <StatusBadge state={release.state} />
+      </div>
+      <ol className="release-flow" aria-label="Release safety stages">
+        {stages.map((stage) => (
+          <li className={`flow-stage flow-stage--${stage.tone}`} key={stage.label}>
+            <span className="flow-stage-icon" aria-hidden="true">{stage.icon}</span>
+            <span><strong>{stage.label}</strong><small>{stage.detail}</small></span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
 }
 
 function LoadingRows() {

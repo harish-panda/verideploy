@@ -153,6 +153,15 @@ button:disabled {
   object-position: left center;
 }
 
+.nav-section-label {
+  margin: 0 14px 8px;
+  color: var(--text-tertiary);
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
 .sidebar nav {
   display: grid;
   gap: 7px;
@@ -302,6 +311,7 @@ button:disabled {
 
 .breadcrumb {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 9px;
   color: var(--text-secondary);
@@ -315,6 +325,17 @@ button:disabled {
 
 .breadcrumb strong {
   color: var(--text);
+}
+
+.breadcrumb span,
+.breadcrumb strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.breadcrumb span:first-child {
+  max-width: 190px;
 }
 
 .top-actions {
@@ -636,6 +657,152 @@ main#main-content {
   min-height: 56px;
   margin-top: 6px;
   font-size: 0.94rem;
+}
+
+.release-flow-panel {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(0, 2.2fr);
+  align-items: center;
+  gap: 36px;
+  margin-bottom: 18px;
+  padding: 22px 26px;
+}
+
+.flow-heading {
+  display: flex;
+  min-width: 0;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.flow-heading .eyebrow {
+  margin-bottom: 5px;
+}
+
+.flow-heading h2 {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.flow-heading h2 span {
+  overflow: hidden;
+  color: var(--text-tertiary);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.release-flow {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(4, minmax(110px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flow-stage {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.flow-stage:not(:last-child)::after {
+  position: absolute;
+  z-index: 0;
+  top: 19px;
+  right: -12px;
+  left: 38px;
+  height: 2px;
+  background: var(--border);
+  content: "";
+}
+
+.flow-stage--success:not(:last-child)::after {
+  background: color-mix(in srgb, var(--success) 62%, var(--border));
+}
+
+.flow-stage--warning:not(:last-child)::after {
+  background: color-mix(in srgb, var(--warning) 62%, var(--border));
+}
+
+.flow-stage--danger:not(:last-child)::after {
+  background: color-mix(in srgb, var(--danger) 62%, var(--border));
+}
+
+.flow-stage-icon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-tertiary);
+}
+
+.flow-stage-icon svg {
+  width: 17px;
+}
+
+.flow-stage > span:last-child {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  background: var(--surface);
+  padding-right: 6px;
+}
+
+.flow-stage strong {
+  overflow: hidden;
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flow-stage small {
+  margin-top: 1px;
+  color: var(--text-tertiary);
+  font-size: 0.7rem;
+}
+
+.flow-stage--success .flow-stage-icon {
+  border-color: color-mix(in srgb, var(--success) 42%, var(--border));
+  background: var(--success-surface);
+  color: var(--success);
+}
+
+.flow-stage--warning .flow-stage-icon {
+  border-color: color-mix(in srgb, var(--warning) 42%, var(--border));
+  background: var(--warning-surface);
+  color: var(--warning);
+}
+
+.flow-stage--danger .flow-stage-icon {
+  border-color: color-mix(in srgb, var(--danger) 42%, var(--border));
+  background: var(--danger-surface);
+  color: var(--danger);
+}
+
+.flow-stage--running .flow-stage-icon {
+  border-color: color-mix(in srgb, var(--blue) 42%, var(--border));
+  background: var(--blue-surface);
+  color: var(--blue);
 }
 
 .workspace-grid {
@@ -1296,6 +1463,11 @@ main#main-content {
     align-items: start;
   }
 
+  .release-flow-panel {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
   .onboarding {
     grid-template-columns: 1fr;
     gap: 56px;
@@ -1359,6 +1531,15 @@ main#main-content {
     flex: 1;
   }
 
+  .release-flow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 18px;
+  }
+
+  .flow-stage:nth-child(2n)::after {
+    display: none;
+  }
+
   .onboarding {
     padding: 82px 22px 36px;
   }
@@ -1399,6 +1580,18 @@ main#main-content {
 
   .scenario-actions .button {
     width: 100%;
+  }
+
+  .release-flow-panel {
+    padding: 21px;
+  }
+
+  .release-flow {
+    grid-template-columns: 1fr;
+  }
+
+  .flow-stage::after {
+    display: none;
   }
 
   .panel,
