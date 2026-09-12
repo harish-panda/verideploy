@@ -1,5 +1,23 @@
 import { expect, test } from '@playwright/test'
 
+function channelToLinear(channel: number) {
+  const normalized = channel / 255
+  return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4
+}
+
+function luminance(color: string) {
+  const channels = color.match(/\d+(?:\.\d+)?/g)?.slice(0, 3).map(Number)
+  if (!channels || channels.length !== 3) throw new Error(`Unsupported color: ${color}`)
+  const [red, green, blue] = channels.map(channelToLinear)
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+
+function contrast(foreground: string, background: string) {
+  const lighter = Math.max(luminance(foreground), luminance(background))
+  const darker = Math.min(luminance(foreground), luminance(background))
+  return (lighter + 0.05) / (darker + 0.05)
+}
+
 const release = {
   id: 'release-demo', tenant_id: 'tenant-demo', workload_id: 'workload-demo',
   commit_sha: 'a'.repeat(40), artifact_digest: `sha256:${'b'.repeat(64)}`,
@@ -8,7 +26,10 @@ const release = {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('verideploy.tenant-context', JSON.stringify({ id: 'tenant-demo', name: 'Harish Demo Lab', actor: 'harish-demo' })))
+  await page.addInitScript(() => {
+    localStorage.setItem('verideploy.tenant-context', JSON.stringify({ id: 'tenant-demo', name: 'Harish Demo Lab', actor: 'harish-demo' }))
+    if (!localStorage.getItem('verideploy.theme')) localStorage.setItem('verideploy.theme', 'dark')
+  })
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     if (path.endsWith('/releases')) return route.fulfill({ json: [release] })
@@ -27,7 +48,48 @@ test('shows an explainable blocked release and supports keyboard navigation', as
   await page.keyboard.press('Tab')
   await expect(page.locator(':focus')).toBeVisible()
   await page.locator(':focus').evaluate((element) => (element as HTMLElement).blur())
-  await page.screenshot({ path: '../../docs/evidence/screenshots/phase1-blocked-dashboard.png', fullPage: true })
+  await page.screenshot({ path: '../../docs/evidence/screenshots/phase1-bento-dark.png', fullPage: true })
+})
+
+test('supports persistent light and dark themes with readable core contrast', async ({ page }) => {
+  await page.goto('/')
+
+  const body = page.locator('body')
+  const darkColors = await body.evaluate((element) => {
+    const styles = getComputedStyle(element)
+    return { foreground: styles.color, background: styles.backgroundColor }
+  })
+  expect(contrast(darkColors.foreground, darkColors.background)).toBeGreaterThanOrEqual(4.5)
+  for (const selector of ['.nav-item--active', '.button--danger']) {
+    const colors = await page.locator(selector).evaluate((element) => {
+      const styles = getComputedStyle(element)
+      return { foreground: styles.color, background: styles.backgroundColor }
+    })
+    expect(contrast(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5)
+  }
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+
+  await page.getByRole('button', { name: 'Use light theme' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('verideploy.theme'))).toBe('light')
+  await page.waitForTimeout(250)
+
+  const lightColors = await body.evaluate((element) => {
+    const styles = getComputedStyle(element)
+    return { foreground: styles.color, background: styles.backgroundColor }
+  })
+  expect(contrast(lightColors.foreground, lightColors.background)).toBeGreaterThanOrEqual(4.5)
+  for (const selector of ['.nav-item--active', '.button--danger']) {
+    const colors = await page.locator(selector).evaluate((element) => {
+      const styles = getComputedStyle(element)
+      return { foreground: styles.color, background: styles.backgroundColor }
+    })
+    expect(contrast(colors.foreground, colors.background)).toBeGreaterThanOrEqual(4.5)
+  }
+  await page.screenshot({ path: '../../docs/evidence/screenshots/phase1-bento-light.png', fullPage: true })
+
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 })
 
 test('keeps the operational flow usable at mobile width', async ({ page }) => {
@@ -35,4 +97,20 @@ test('keeps the operational flow usable at mobile width', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Prove blocked release' })).toBeVisible()
+})
+
+test('provides platform-sized onboarding fields in both themes', async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('verideploy.tenant-context'))
+  await page.goto('/')
+
+  for (const input of await page.locator('input').all()) {
+    const box = await input.boundingBox()
+    expect(box?.height).toBeGreaterThanOrEqual(56)
+  }
+  await page.screenshot({ path: '../../docs/evidence/screenshots/phase1-onboarding-dark.png', fullPage: true })
+
+  await page.getByRole('button', { name: 'Toggle theme' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await page.waitForTimeout(250)
+  await page.screenshot({ path: '../../docs/evidence/screenshots/phase1-onboarding-light.png', fullPage: true })
 })

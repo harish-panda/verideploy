@@ -12,6 +12,7 @@ This directory is the source of truth for project scope, execution, architecture
 - `security/THREAT-MODEL.md` — threats and controls
 - `api/API-CONTRACT.md` — planned resources and contract rules
 - `ux/PORTAL-SPEC.md` — screens and accessibility behavior
+- `ux/DESIGN-SYSTEM.md` — Bento layout, theme tokens, control sizing and visual proof
 - `ux/FRONTEND-QUALITY-STANDARD.md` — senior-level frontend and UX completion gate
 - `learning/` — learner-led workflow, exercises and demonstrated understanding
 - `operations/LOCAL-RESOURCE-PLAN.md` — Mac-safe profiles

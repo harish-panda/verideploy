@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Rocket,
   ShieldCheck,
+  ShieldX,
   Sun,
   X,
 } from 'lucide-react'
@@ -27,6 +28,7 @@ import { StatusBadge } from './components/StatusBadge'
 import type { AuditEvent, Release, ReleaseDetail, TenantContext } from './types'
 
 const STORAGE_KEY = 'verideploy.tenant-context'
+const THEME_KEY = 'verideploy.theme'
 const DEFAULT_TENANT_SLUG = `harish-demo-${Date.now().toString(36)}`
 
 function loadContext(): TenantContext | null {
@@ -42,6 +44,15 @@ function short(value: string, length = 12) {
   return value.length > length ? `${value.slice(0, length)}…` : value
 }
 
+function loadTheme(): 'dark' | 'light' {
+  const saved = localStorage.getItem(THEME_KEY)
+  if (saved === 'dark' || saved === 'light') return saved
+  return typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: light)').matches
+    ? 'light'
+    : 'dark'
+}
+
 function App() {
   const [context, setContext] = useState<TenantContext | null>(loadContext)
   const [releases, setReleases] = useState<Release[]>([])
@@ -50,11 +61,12 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [scenario, setScenario] = useState<'safe' | 'blocked' | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark')
+  const [theme, setTheme] = useState<'dark' | 'light'>(loadTheme)
   const [mobileNav, setMobileNav] = useState(false)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
+    localStorage.setItem(THEME_KEY, theme)
   }, [theme])
 
   const refresh = useCallback(async (activeContext: TenantContext, releaseId?: string) => {
@@ -132,8 +144,7 @@ function App() {
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <aside className={`sidebar ${mobileNav ? 'sidebar--open' : ''}`} aria-label="Primary navigation">
         <div className="brand">
-          <img src="/verideploy-logo.png" alt="" />
-          <div><strong>VeriDeploy</strong><span>Release safety</span></div>
+          <img className="brand-mark" src="/verideploy-logo.png" alt="VeriDeploy" />
           <button className="icon-button mobile-close" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X /></button>
         </div>
         <nav>
@@ -163,15 +174,17 @@ function App() {
         </header>
         <main id="main-content">
           {error && <div className="error-banner" role="alert"><ShieldCheck /> <div><strong>Action could not complete</strong><span>{error}</span></div><button onClick={() => setError(null)} aria-label="Dismiss error"><X /></button></div>}
-          <section className="hero" id="overview">
-            <div><p className="eyebrow">Release command center</p><h1>Ship with evidence, not assumptions.</h1><p>Every decision is bound to an immutable artifact and an explainable security snapshot.</p></div>
-            <div className="hero-meta"><span><Fingerprint /> Tenant</span><strong>{short(context.id, 18)}</strong><small>Staging environment</small></div>
-          </section>
-          <section className="metrics" aria-label="Release summary">
-            <Metric label="Approved" value={counts.approved} detail="Ready to promote" icon={<ShieldCheck />} tone="success" />
-            <Metric label="Blocked" value={counts.blocked} detail="Requires remediation" icon={<ShieldCheck />} tone="danger" />
-            <Metric label="Warnings" value={counts.review} detail="Needs human review" icon={<Activity />} tone="warning" />
-            <Metric label="Pending" value={counts.pending} detail="Collecting evidence" icon={<LoaderCircle />} tone="neutral" />
+          <section className="bento-summary" id="overview">
+            <section className="hero bento-card">
+              <div><p className="eyebrow">Release command center</p><h1>Ship with evidence, not assumptions.</h1><p>Every decision is bound to an immutable artifact and an explainable security snapshot.</p></div>
+              <div className="hero-meta"><span><Fingerprint /> Tenant</span><strong>{short(context.id, 18)}</strong><small>Staging environment</small></div>
+            </section>
+            <section className="metrics" aria-label="Release summary">
+              <Metric label="Approved" value={counts.approved} detail="Ready to promote" icon={<ShieldCheck />} tone="success" />
+              <Metric label="Blocked" value={counts.blocked} detail="Requires remediation" icon={<ShieldX />} tone="danger" />
+              <Metric label="Warnings" value={counts.review} detail="Needs human review" icon={<Activity />} tone="warning" />
+              <Metric label="Pending" value={counts.pending} detail="Collecting evidence" icon={<LoaderCircle />} tone="neutral" />
+            </section>
           </section>
           <section className="scenario-panel panel" aria-labelledby="demo-title">
             <div><p className="eyebrow">Presentation lab</p><h2 id="demo-title">Run a complete release-safety scenario</h2><p>Create an immutable release, submit four evidence signals, evaluate policy in a background job, and retain the audit proof.</p></div>
@@ -205,7 +218,7 @@ function App() {
               {selected ? <dl><div><dt>Artifact digest</dt><dd title={selected.artifact_digest}>{short(selected.artifact_digest, 28)}</dd></div><div><dt>Commit</dt><dd>{short(selected.commit_sha, 16)}</dd></div><div><dt>Evidence revision</dt><dd>{selected.evidence_revision}</dd></div><div><dt>Submitted by</dt><dd>{selected.created_by}</dd></div></dl> : <p className="empty-copy">Select or create a release to inspect its immutable identity.</p>}
             </section>
           </section>
-          <div id="evidence"><DecisionPanel decision={currentDecision} />{selected && <EvidenceGrid evidence={selected.evidence} />}</div>
+          <div className="evidence-stack" id="evidence"><DecisionPanel decision={currentDecision} />{selected && <EvidenceGrid evidence={selected.evidence} />}</div>
           <section className="panel audit-panel" id="audit" aria-labelledby="audit-title">
             <div className="panel-heading"><div><p className="eyebrow">Accountability</p><h2 id="audit-title">Recent audit events</h2></div><BookOpenCheck /></div>
             {audit.length === 0 ? <p className="empty-copy">Material actions will appear here with actor and timestamp.</p> : <ol className="timeline">{audit.slice(0, 10).map((event) => <li key={event.id}><i /><div><strong>{event.action.replaceAll('.', ' ')}</strong><span>{event.actor_id} · {event.target_type}</span></div><time dateTime={event.occurred_at}>{new Date(event.occurred_at).toLocaleString()}</time></li>)}</ol>}
@@ -217,7 +230,7 @@ function App() {
 }
 
 function Metric({ label, value, detail, icon, tone }: { label: string; value: number; detail: string; icon: ReactNode; tone: string }) {
-  return <article className="metric"><span className={`metric-icon metric-icon--${tone}`}>{icon}</span><div><span>{label}</span><strong>{value}</strong><small>{detail}</small></div></article>
+  return <article className={`metric metric--${tone}`}><span className={`metric-icon metric-icon--${tone}`}>{icon}</span><div><span>{label}</span><strong>{value}</strong><small>{detail}</small></div></article>
 }
 
 function LoadingRows() {

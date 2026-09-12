@@ -15,7 +15,8 @@ Do not commit secrets, unnecessary raw data, or very large generated files.
 | E-0107 | 1 | Signed identity claims and endpoint roles fail closed | Pytest | `test_auth.py`; 59 passed | 2026-09-12 | Done |
 | E-0108 | 1 | Evaluation work persists success or redacted failure state | Pytest | `test_jobs.py`; 63 passed | 2026-09-12 | Done |
 | E-0109 | 1 | PostgreSQL 17 matches models and completes an isolated release flow | Pytest/PostgreSQL | `test_postgres_integration.py`; 1 passed | 2026-09-12 | Done |
-| E-0110 | 1 | Portal renders explainable decisions at desktop and mobile widths | React/Playwright | 2 component tests; 3 Chrome tests; `screenshots/` | 2026-09-12 | Done |
+| E-0110 | 1 | Portal renders explainable decisions at desktop and mobile widths | React/Playwright | 2 component tests; 4 Chrome UI tests; 1 live Chrome test; `screenshots/` | 2026-09-12 | Done |
 | E-0111 | 1 | Phase 1 API contract and engineering exit proof are retained | OpenAPI/verification | `openapi-phase1.json`; `PHASE-1-VERIFICATION.md` | 2026-09-12 | Done |
+| E-0112 | 1 | Branded Bento Box portal is readable in light and dark modes with platform-sized fields | Playwright/visual proof | 4 Chrome UI tests; `screenshots/phase1-bento-dark.png`; `screenshots/phase1-bento-light.png`; `screenshots/phase1-onboarding-dark.png`; `screenshots/phase1-onboarding-light.png` | 2026-09-12 | Done |
 
 Capture tests, CI runs, SBOM and scan reports, signatures, policies, screenshots, diagrams, deployment and rollback timelines, metrics, isolation tests, resource observations, and demo recordings.
