@@ -20,7 +20,7 @@ Accept a release, store evidence, evaluate policy, explain a decision, and recor
 - [x] Persistent local SQLite profile and presentation backup/restore workflow
 - [x] Alembic migration baseline with upgrade/downgrade/parity test
 - [ ] PostgreSQL integration validation
-- [ ] OIDC-compatible authentication and role enforcement
+- [x] OIDC-compatible authentication and role enforcement
 - [x] Release-transition enforcement and idempotent evaluation per evidence revision
 - [x] Release-create idempotency key and concurrent retry validation
 - [ ] Background-worker interface
@@ -38,4 +38,4 @@ Tests, API snapshot, decision screenshots, isolation evidence, and audit records
 
 ## Current Validation
 
-Fifty tests pass with 96% statement coverage. Validation, conflicts, policies, lifecycle transitions, evidence-revision invalidation, concurrent release retries, isolation, recovery and migration round trips are automated. PostgreSQL/RLS, OIDC/RBAC and browser E2E remain tied to upcoming implementations, so this is not yet the Phase 1 exit gate.
+Fifty-nine tests pass with 95% statement coverage. Validation, OIDC-compatible token checks, RBAC, conflicts, policies, lifecycle transitions, evidence-revision invalidation, concurrent release retries, isolation, recovery and migration round trips are automated. PostgreSQL/RLS and browser E2E remain tied to upcoming implementations, so this is not yet the Phase 1 exit gate.

@@ -61,3 +61,10 @@ This is a living record. A concept is marked complete only after Harish implemen
 - **Purpose:** Understand why network and CI retries can duplicate mutations, how a request fingerprint differs from a resource uniqueness rule, and why both records must commit atomically.
 - **Files:** `domain/models.py`, `domain/service.py`, `api/routes.py`, `migrations/versions/0003_release_idempotency.py`, `test_api_contract.py`
 - **Practice:** Send the same release request twice with one `Idempotency-Key`, then reuse that key with a changed digest and explain the two outcomes.
+
+### L-09 OIDC Claims and RBAC
+
+- **Status:** Ready to learn - local signed-token adapter and endpoint RBAC exist
+- **Purpose:** Separate authentication from authorization and understand signature, issuer, audience, expiry, subject, tenant and role validation.
+- **Files:** `security/tokens.py`, `api/dependencies.py`, `api/routes.py`, `test_auth.py`
+- **Practice:** Compare a developer token with a viewer token, alter one signed claim, and explain why the request fails before domain code runs.

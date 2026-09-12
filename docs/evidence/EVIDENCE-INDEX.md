@@ -12,5 +12,6 @@ Do not commit secrets, unnecessary raw data, or very large generated files.
 | E-0104 | 1 | Schema upgrades, matches models, downgrades and upgrades again | Alembic/Pytest | `test_migrations.py`; revision `0001_initial_schema` | 2026-09-12 | Done |
 | E-0105 | 1 | Stale decisions are invalidated and unchanged evidence is evaluated once | Pytest | `test_lifecycle.py`, `test_release_flow.py`; 46 passed | 2026-09-12 | Done |
 | E-0106 | 1 | Identical and concurrent release retries create one resource | Pytest | `test_api_contract.py`; concurrency case repeated 5 times; 50 passed | 2026-09-12 | Done |
+| E-0107 | 1 | Signed identity claims and endpoint roles fail closed | Pytest | `test_auth.py`; 59 passed | 2026-09-12 | Done |
 
 Capture tests, CI runs, SBOM and scan reports, signatures, policies, screenshots, diagrams, deployment and rollback timelines, metrics, isolation tests, resource observations, and demo recordings.

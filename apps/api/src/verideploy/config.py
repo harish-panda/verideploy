@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./.local/data/verideploy.db"
     environment: str = "development"
     log_level: str = "INFO"
+    oidc_issuer: str = "https://local.verideploy.test"
+    oidc_audience: str = "verideploy-api"
+    oidc_hs256_secret: str = "local-development-secret-change-me"
 
 
 @lru_cache

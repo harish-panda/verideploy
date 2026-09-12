@@ -3,9 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from verideploy.api.dependencies import RequestIdentity, request_identity
+from verideploy.api.dependencies import RequestIdentity, require_roles
 from verideploy.database import get_session
 from verideploy.domain import service
+from verideploy.domain.enums import Role
 from verideploy.domain.models import AuditEvent, Decision, Evidence, RuleResult
 from verideploy.schemas import (
     AuditEventRead,
@@ -26,7 +27,24 @@ from verideploy.schemas import (
 
 router = APIRouter(prefix="/api/v1")
 DB = Annotated[Session, Depends(get_session)]
-Identity = Annotated[RequestIdentity, Depends(request_identity)]
+ReaderIdentity = Annotated[
+    RequestIdentity,
+    Depends(require_roles(*Role)),
+]
+RegistryWriterIdentity = Annotated[
+    RequestIdentity,
+    Depends(require_roles(Role.PLATFORM_ADMIN, Role.TENANT_ADMIN, Role.DEVELOPER)),
+]
+ReleaseWriterIdentity = Annotated[
+    RequestIdentity,
+    Depends(
+        require_roles(Role.PLATFORM_ADMIN, Role.TENANT_ADMIN, Role.DEVELOPER, Role.CI_IDENTITY)
+    ),
+]
+EvaluatorIdentity = Annotated[
+    RequestIdentity,
+    Depends(require_roles(Role.PLATFORM_ADMIN, Role.TENANT_ADMIN, Role.DEVELOPER, Role.APPROVER)),
+]
 
 
 @router.post("/tenants", response_model=TenantRead, status_code=status.HTTP_201_CREATED)
@@ -35,12 +53,12 @@ def create_tenant(data: TenantCreate, session: DB):
 
 
 @router.post("/projects", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)
-def create_project(data: ProjectCreate, session: DB, identity: Identity):
+def create_project(data: ProjectCreate, session: DB, identity: RegistryWriterIdentity):
     return service.create_project(session, identity, data)
 
 
 @router.post("/workloads", response_model=WorkloadRead, status_code=status.HTTP_201_CREATED)
-def create_workload(data: WorkloadCreate, session: DB, identity: Identity):
+def create_workload(data: WorkloadCreate, session: DB, identity: RegistryWriterIdentity):
     return service.create_workload(session, identity, data)
 
 
@@ -48,7 +66,7 @@ def create_workload(data: WorkloadCreate, session: DB, identity: Identity):
 def create_release(
     data: ReleaseCreate,
     session: DB,
-    identity: Identity,
+    identity: ReleaseWriterIdentity,
     response: Response,
     idempotency_key: Annotated[
         str,
@@ -66,7 +84,9 @@ def create_release(
 
 
 @router.post("/releases/{release_id}/evidence", response_model=EvidenceRead)
-def add_evidence(release_id: str, data: EvidenceCreate, session: DB, identity: Identity):
+def add_evidence(
+    release_id: str, data: EvidenceCreate, session: DB, identity: ReleaseWriterIdentity
+):
     return service.add_evidence(session, identity, release_id, data)
 
 
@@ -79,12 +99,12 @@ def decision_read(session: Session, decision: Decision) -> DecisionRead:
 
 
 @router.post("/releases/{release_id}/evaluate", response_model=DecisionRead)
-def evaluate_release(release_id: str, session: DB, identity: Identity):
+def evaluate_release(release_id: str, session: DB, identity: EvaluatorIdentity):
     return decision_read(session, service.evaluate_release(session, identity, release_id))
 
 
 @router.get("/releases/{release_id}", response_model=ReleaseDetail)
-def release_detail(release_id: str, session: DB, identity: Identity):
+def release_detail(release_id: str, session: DB, identity: ReaderIdentity):
     release = service.get_release(session, identity, release_id)
     evidence = list(session.scalars(select(Evidence).where(Evidence.release_id == release.id)))
     decisions = list(session.scalars(select(Decision).where(Decision.release_id == release.id)))
@@ -96,7 +116,7 @@ def release_detail(release_id: str, session: DB, identity: Identity):
 
 
 @router.get("/audit-events", response_model=list[AuditEventRead])
-def audit_events(session: DB, identity: Identity):
+def audit_events(session: DB, identity: ReaderIdentity):
     service.assert_tenant(session, identity)
     return list(
         session.scalars(

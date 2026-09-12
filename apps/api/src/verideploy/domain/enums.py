@@ -39,3 +39,12 @@ class RuleOutcome(StrEnum):
     PASS = "pass"
     WARN = "warn"
     FAIL = "fail"
+
+
+class Role(StrEnum):
+    PLATFORM_ADMIN = "platform_admin"
+    TENANT_ADMIN = "tenant_admin"
+    DEVELOPER = "developer"
+    APPROVER = "approver"
+    VIEWER = "viewer"
+    CI_IDENTITY = "ci_identity"
