@@ -33,6 +33,16 @@ References:
 - [GitLab Pajamas color and accessibility](https://design.gitlab.com/product-foundations/color/)
 - [GitLab CI/CD pipeline mini graphs](https://docs.gitlab.com/ci/pipelines/#pipeline-mini-graphs)
 
+## Product Density
+
+The portal uses GitLab's product typography and spacing principles as a calibration reference, not as a copied token set. Operational text stays mostly between 14 and 16 pixels, dashboard headings are restrained, and spacing follows an 8-pixel rhythm where practical. The onboarding headline remains slightly more expressive because it introduces the product rather than operating it.
+
+References:
+
+- [GitLab Pajamas type fundamentals](https://design.gitlab.com/product-foundations/type-fundamentals/)
+- [GitLab Pajamas spacing](https://design.gitlab.com/product-foundations/spacing/)
+- [GitLab Pajamas button sizing](https://design.gitlab.com/components/button/#sizes)
+
 ## Visual Hierarchy
 
 1. Release purpose and tenant context
@@ -64,11 +74,11 @@ The deeper light-mode teal is intentional. It preserves the logo's teal identity
 
 ## Controls
 
-- Standard text field: minimum 56 pixels high
-- Primary and destructive button: minimum 50 pixels high
-- Full-width onboarding action: minimum 56 pixels high
-- Icon button: 46 by 46 pixels
-- Navigation item: minimum 48 pixels high
+- Standard text field: minimum 52 pixels high
+- Primary and destructive button: minimum 44 pixels high
+- Full-width onboarding action: minimum 52 pixels high
+- Icon button: 40 by 40 pixels
+- Navigation item: minimum 44 pixels high
 - Visible focus outline: 3 pixels with a 3-pixel offset
 
 Fields use persistent labels, large internal padding, clear borders and theme-specific focus colors. Placeholder text is supporting information only and never replaces a label.
@@ -87,7 +97,7 @@ Playwright verifies:
 
 - readable body, active-navigation and unsafe-action contrast in both modes
 - saved light mode remains active after reload
-- onboarding fields remain at least 56 pixels high
+- onboarding fields remain at least 52 pixels high
 - desktop and 390-pixel mobile layouts remain usable
 - keyboard focus is visible
 

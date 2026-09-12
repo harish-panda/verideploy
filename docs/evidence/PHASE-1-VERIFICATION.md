@@ -11,7 +11,7 @@ A reviewer can create a local tenant, run a safe release and a deliberately unsa
 - Python: 64 passed, 1 optional PostgreSQL test skipped in the default local run, 96% statement coverage.
 - PostgreSQL 17: the optional test passed against the disposable Compose profile, covering migrations, schema parity, the complete approved release flow and a cross-tenant denial.
 - Portal: ESLint passed, 2 component tests passed, strict TypeScript production build passed.
-- Browser: 5 Playwright Chrome tests passed, including desktop keyboard focus, mobile layout, light/dark persistence and contrast, 56-pixel onboarding fields, and a live API flow that produced both approved and blocked releases.
+- Browser: 5 Playwright Chrome tests passed, including desktop keyboard focus, mobile layout, light/dark persistence and contrast, 52-pixel onboarding fields, and a live API flow that produced both approved and blocked releases.
 - Migration head: `0004_background_jobs`.
 
 ## Artifacts

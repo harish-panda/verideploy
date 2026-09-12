@@ -110,7 +110,7 @@ test('provides platform-sized onboarding fields in both themes', async ({ page }
 
   for (const input of await page.locator('input').all()) {
     const box = await input.boundingBox()
-    expect(box?.height).toBeGreaterThanOrEqual(56)
+    expect(box?.height).toBeGreaterThanOrEqual(52)
   }
   await page.screenshot({ path: '../../docs/evidence/screenshots/phase1-onboarding-dark.png', fullPage: true })
 

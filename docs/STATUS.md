@@ -38,7 +38,7 @@
 - Durable evaluation jobs expose queued, running, succeeded and failed states; the local dispatcher redacts failure details and retains tenant-scoped status
 - PostgreSQL 17 migration, schema parity, approved-decision flow and cross-tenant denial passed in the disposable integration profile
 - Responsive React/TypeScript portal demonstrates safe and blocked releases, explanations, remediation, evidence and audit history
-- Presentation-quality Bento Box portal uses the VeriDeploy logo palette, accessible light and dark themes, 56-pixel form controls, contextual navigation and a GitLab-inspired release-safety pipeline
+- Presentation-quality Bento Box portal uses the VeriDeploy logo palette, accessible light and dark themes, medium 52-pixel form controls, contextual navigation and a GitLab-inspired release-safety pipeline
 - Live Chrome test drove the portal through the real FastAPI, SQLite, job and policy stack; OpenAPI and screenshots are retained as evidence
 - Persistent local SQLite data profile with tested backup and restore commands
 - Initial transparent VeriDeploy brand logo added for the portal, README, report and presentation

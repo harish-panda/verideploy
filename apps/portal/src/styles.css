@@ -30,9 +30,9 @@
   --overlay: rgba(2, 9, 16, 0.7);
   --shadow-card: 0 12px 30px rgba(0, 5, 12, 0.2);
   --shadow-float: 0 22px 55px rgba(0, 5, 12, 0.34);
-  --radius-card: 20px;
-  --radius-control: 12px;
-  --sidebar-width: 276px;
+  --radius-card: 16px;
+  --radius-control: 10px;
+  --sidebar-width: 256px;
 }
 
 :root[data-theme="light"] {
@@ -133,22 +133,22 @@ button:disabled {
   width: var(--sidebar-width);
   height: 100vh;
   flex-direction: column;
-  padding: 24px 18px;
+  padding: 20px 16px;
   border-right: 1px solid var(--border);
   background: var(--sidebar);
 }
 
 .brand {
   display: flex;
-  min-height: 122px;
+  min-height: 100px;
   align-items: center;
-  padding: 0 8px 20px;
+  padding: 0 8px 16px;
 }
 
 .brand-mark {
   display: block;
-  width: 108px;
-  height: 108px;
+  width: 88px;
+  height: 88px;
   object-fit: contain;
   object-position: left center;
 }
@@ -169,14 +169,14 @@ button:disabled {
 
 .nav-item {
   display: flex;
-  min-height: 48px;
+  min-height: 44px;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 10px 12px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   color: var(--text-secondary);
-  font-size: 0.94rem;
+  font-size: 0.875rem;
   font-weight: 650;
   text-decoration: none;
   transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
@@ -212,7 +212,7 @@ button:disabled {
 
 .sidebar-foot {
   display: grid;
-  gap: 14px;
+  gap: 12px;
   margin-top: auto;
 }
 
@@ -220,7 +220,7 @@ button:disabled {
   display: flex;
   align-items: flex-start;
   gap: 11px;
-  padding: 16px;
+  padding: 14px;
   border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--border));
   border-radius: 16px;
   background: var(--brand-surface);
@@ -252,7 +252,7 @@ button:disabled {
 
 .context-button {
   display: flex;
-  min-height: 58px;
+  min-height: 52px;
   align-items: center;
   gap: 11px;
   padding: 10px 9px;
@@ -300,10 +300,10 @@ button:disabled {
   z-index: 20;
   top: 0;
   display: flex;
-  height: 76px;
+  height: 64px;
   align-items: center;
   justify-content: space-between;
-  padding: 0 40px;
+  padding: 0 32px;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--canvas) 92%, transparent);
   backdrop-filter: blur(18px);
@@ -364,8 +364,8 @@ button:disabled {
 
 .icon-button {
   display: grid;
-  width: 46px;
-  height: 46px;
+  width: 40px;
+  height: 40px;
   place-items: center;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
@@ -393,14 +393,14 @@ button:disabled {
 main#main-content {
   width: min(1560px, 100%);
   margin: auto;
-  padding: 34px 40px 80px;
+  padding: 28px 32px 64px;
 }
 
 .bento-summary {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 18px;
-  margin-bottom: 18px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .bento-card,
@@ -415,10 +415,10 @@ main#main-content {
 .hero {
   grid-column: span 8;
   display: flex;
-  min-height: 286px;
+  min-height: 240px;
   flex-direction: column;
   justify-content: space-between;
-  padding: 34px;
+  padding: 28px;
   overflow: hidden;
   border-color: color-mix(in srgb, var(--brand) 24%, var(--border));
   background:
@@ -438,9 +438,9 @@ main#main-content {
 .onboarding h1 {
   max-width: 760px;
   margin: 0;
-  font-size: clamp(2.35rem, 4vw, 4.4rem);
-  font-weight: 780;
-  line-height: 1.02;
+  font-size: clamp(2rem, 3vw, 2.6rem);
+  font-weight: 750;
+  line-height: 1.06;
   letter-spacing: -0.045em;
 }
 
@@ -448,8 +448,8 @@ main#main-content {
   max-width: 680px;
   margin: 16px 0 0;
   color: var(--text-secondary);
-  font-size: 1.02rem;
-  line-height: 1.65;
+  font-size: 0.95rem;
+  line-height: 1.6;
 }
 
 .hero-meta {
@@ -494,17 +494,17 @@ main#main-content {
   grid-column: span 4;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 16px;
 }
 
 .metric {
   display: flex;
-  min-height: 134px;
+  min-height: 120px;
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 14px;
-  padding: 20px;
+  gap: 12px;
+  padding: 16px;
 }
 
 .metric--danger {
@@ -561,7 +561,7 @@ main#main-content {
 }
 
 .metric strong {
-  font-size: 2rem;
+  font-size: 1.75rem;
   line-height: 1;
   letter-spacing: -0.04em;
 }
@@ -574,25 +574,25 @@ main#main-content {
 }
 
 .panel {
-  padding: 26px;
+  padding: 22px;
 }
 
 .panel h2,
 .scenario-panel h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   line-height: 1.35;
   letter-spacing: -0.018em;
 }
 
 .scenario-panel {
   display: grid;
-  min-height: 158px;
+  min-height: 136px;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 28px;
-  margin-bottom: 18px;
-  padding: 30px;
+  gap: 24px;
+  margin-bottom: 16px;
+  padding: 24px;
   border-color: color-mix(in srgb, var(--blue) 30%, var(--border));
 }
 
@@ -600,7 +600,7 @@ main#main-content {
   max-width: 760px;
   margin: 9px 0 0;
   color: var(--text-secondary);
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   line-height: 1.6;
 }
 
@@ -612,11 +612,11 @@ main#main-content {
 
 .button {
   display: inline-flex;
-  min-height: 50px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
   gap: 9px;
-  padding: 12px 18px;
+  padding: 10px 14px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   font-size: 0.88rem;
@@ -654,7 +654,7 @@ main#main-content {
 
 .button--wide {
   width: 100%;
-  min-height: 56px;
+  min-height: 52px;
   margin-top: 6px;
   font-size: 0.94rem;
 }
@@ -663,9 +663,9 @@ main#main-content {
   display: grid;
   grid-template-columns: minmax(220px, 0.8fr) minmax(0, 2.2fr);
   align-items: center;
-  gap: 36px;
-  margin-bottom: 18px;
-  padding: 22px 26px;
+  gap: 28px;
+  margin-bottom: 16px;
+  padding: 18px 22px;
 }
 
 .flow-heading {
@@ -808,13 +808,13 @@ main#main-content {
 .workspace-grid {
   display: grid;
   grid-template-columns: minmax(0, 8fr) minmax(320px, 4fr);
-  gap: 18px;
-  margin-bottom: 18px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .releases-panel,
 .identity-panel {
-  min-height: 380px;
+  min-height: 340px;
 }
 
 .panel-heading {
@@ -843,11 +843,11 @@ main#main-content {
 .release-row {
   display: grid;
   width: 100%;
-  min-height: 70px;
+  min-height: 64px;
   grid-template-columns: minmax(0, 1fr) auto 20px;
   align-items: center;
-  gap: 15px;
-  padding: 13px 14px;
+  gap: 12px;
+  padding: 11px 12px;
   border: 1px solid transparent;
   border-radius: 13px;
   background: transparent;
@@ -958,10 +958,10 @@ main#main-content {
 
 .empty-state {
   display: grid;
-  min-height: 230px;
+  min-height: 200px;
   place-items: center;
   align-content: center;
-  padding: 34px;
+  padding: 26px;
   color: var(--text-secondary);
   text-align: center;
 }
@@ -1167,7 +1167,7 @@ main#main-content {
 
 .timeline li {
   display: grid;
-  min-height: 56px;
+  min-height: 50px;
   grid-template-columns: 14px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
@@ -1237,37 +1237,37 @@ main#main-content {
   min-height: 100vh;
   grid-template-columns: minmax(0, 1.15fr) minmax(430px, 0.7fr);
   align-items: center;
-  gap: clamp(64px, 9vw, 140px);
+  gap: clamp(48px, 7vw, 104px);
   margin: auto;
-  padding: clamp(40px, 6vw, 92px);
+  padding: clamp(36px, 5vw, 72px);
 }
 
 .onboarding-copy img {
   display: block;
-  width: 220px;
-  height: 220px;
-  margin-bottom: 54px;
+  width: 180px;
+  height: 180px;
+  margin-bottom: 40px;
   object-fit: contain;
   object-position: left center;
 }
 
 .onboarding-copy h1 {
   max-width: 820px;
-  font-size: clamp(3rem, 5.4vw, 5.3rem);
+  font-size: clamp(2.35rem, 3.8vw, 3rem);
 }
 
 .onboarding-copy > p:not(.eyebrow) {
   max-width: 720px;
-  margin: 24px 0 0;
+  margin: 20px 0 0;
   color: var(--text-secondary);
-  font-size: 1.12rem;
-  line-height: 1.75;
+  font-size: 1rem;
+  line-height: 1.65;
 }
 
 .onboarding-copy ul {
   display: grid;
-  gap: 14px;
-  margin: 32px 0 0;
+  gap: 12px;
+  margin: 26px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -1286,16 +1286,16 @@ main#main-content {
 }
 
 .onboarding-card {
-  padding: 36px;
+  padding: 30px;
   border: 1px solid var(--border);
-  border-radius: 24px;
+  border-radius: 18px;
   background: var(--surface);
   box-shadow: var(--shadow-float);
 }
 
 .onboarding-card h2 {
   margin: 0;
-  font-size: 1.7rem;
+  font-size: 1.45rem;
   line-height: 1.25;
   letter-spacing: -0.025em;
 }
@@ -1308,7 +1308,7 @@ main#main-content {
 
 .onboarding-card form {
   display: grid;
-  gap: 20px;
+  gap: 16px;
   margin-top: 28px;
 }
 
@@ -1326,14 +1326,14 @@ main#main-content {
 .onboarding-card input {
   display: block;
   width: 100%;
-  min-height: 56px;
+  min-height: 52px;
   margin-top: 8px;
-  padding: 14px 16px;
+  padding: 12px 14px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   background: var(--surface-quiet);
   color: var(--text);
-  font-size: 1rem;
+  font-size: 0.95rem;
   transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
 }
 
@@ -1470,11 +1470,11 @@ main#main-content {
 
   .onboarding {
     grid-template-columns: 1fr;
-    gap: 56px;
+    gap: 44px;
   }
 
   .onboarding-copy h1 {
-    font-size: clamp(2.8rem, 8vw, 4.6rem);
+    font-size: clamp(2.35rem, 6vw, 3rem);
   }
 }
 
@@ -1511,8 +1511,8 @@ main#main-content {
   }
 
   .hero {
-    min-height: 320px;
-    padding: 28px;
+    min-height: 260px;
+    padding: 22px;
   }
 
   .hero-meta {
@@ -1545,13 +1545,13 @@ main#main-content {
   }
 
   .onboarding-copy img {
-    width: 230px;
-    height: 100px;
-    margin-bottom: 30px;
+    width: 150px;
+    height: 150px;
+    margin-bottom: 26px;
   }
 
   .onboarding-copy h1 {
-    font-size: 2.8rem;
+    font-size: 2.35rem;
   }
 
   .theme-float {
@@ -1617,7 +1617,7 @@ main#main-content {
   }
 
   .onboarding-copy h1 {
-    font-size: 2.35rem;
+    font-size: 2.15rem;
   }
 
   .onboarding-copy > p:not(.eyebrow) {

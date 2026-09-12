@@ -10,7 +10,8 @@
 - [x] Desktop and 390-pixel mobile flows pass Playwright checks.
 - [x] Light/dark tokens, reduced-motion behavior and responsive grids are defined.
 - [x] Theme preference persists locally and core text, active navigation and destructive action pairs meet a 4.5:1 contrast test in both modes.
-- [x] Onboarding text fields are at least 56 pixels high in both modes.
+- [x] Onboarding text fields are at least 52 pixels high in both modes.
+- [x] Dashboard typography, cards, navigation and spacing use medium product density instead of presentation-scale sizing.
 - [x] Bento Box hierarchy prioritizes the release decision, metrics, demonstration actions, evidence and audit proof.
 - [x] GitLab-inspired release path communicates Artifact, Evidence, Policy and Promotion status at a glance without relying on color alone.
 - [x] Sidebar grouping and tenant-aware breadcrumbs preserve operational context.
