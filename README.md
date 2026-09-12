@@ -1,5 +1,9 @@
 # VeriDeploy
 
+<p align="center">
+  <img src="assets/brand/verideploy-logo-v1.png" alt="VeriDeploy logo" width="360">
+</p>
+
 **VeriDeploy: Evidence-Driven DevSecOps Release Safety for Cloud-Native and Agentic Workloads**
 
 VeriDeploy is a final-semester project focused on preventing unsafe releases of cloud-native applications, AI agents, and MCP servers. It will combine automated security evidence, explainable release decisions, GitOps deployment, Kubernetes policy enforcement, progressive delivery, observability, and recovery.
