@@ -14,6 +14,8 @@ Accept a release, store evidence, evaluate policy, explain a decision, and recor
 - [x] Approved, warning and blocked outcomes with remediation
 - [x] Fail-closed missing evidence
 - [x] Tenant-isolation and audit tests
+- [x] Risk-based API E2E contract and edge-case suite
+- [x] Explainable uniqueness conflicts and regression tests
 - [x] Dockerfile, PostgreSQL Compose service and initial CI
 - [x] Persistent local SQLite profile and presentation backup/restore workflow
 - [ ] Alembic migration baseline
@@ -35,4 +37,4 @@ Tests, API snapshot, decision screenshots, isolation evidence, and audit records
 
 ## Current Validation
 
-Ten tests pass with 95% statement coverage. Safe, warning, blocked, missing-evidence, audit, cross-tenant and database-recovery scenarios are automated. This is an initial milestone, not the Phase 1 exit gate.
+Thirty-three tests pass with 96% statement coverage. Validation, conflicts, safe/warning/blocked policy decisions, missing/unavailable evidence, audit isolation, cross-tenant access and database recovery are automated. PostgreSQL/RLS, OIDC/RBAC, concurrency/idempotency and browser E2E remain tied to their upcoming implementations, so this is not yet the Phase 1 exit gate.

@@ -16,6 +16,7 @@ This directory is the source of truth for project scope, execution, architecture
 - `learning/` — learner-led workflow, exercises and demonstrated understanding
 - `operations/LOCAL-RESOURCE-PLAN.md` — Mac-safe profiles
 - `testing/TEST-AND-EVIDENCE-PLAN.md` — verification strategy
+- `testing/API-E2E-MATRIX.md` — covered API edge cases and explicit remaining boundaries
 - `diagrams/` — context, sequence, state, ER and schedule diagrams
 - `phases/` — deliverables, acceptance criteria, and proof by phase
 - `project-management/UNIVERSITY-TIMELINE.md` — deadlines ahead of official dates

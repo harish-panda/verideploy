@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from verideploy.domain.enums import EvidenceKind, EvidenceStatus, WorkloadType
 
@@ -73,6 +73,24 @@ class EvidenceCreate(BaseModel):
     source: str = Field(min_length=2, max_length=120)
     content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     payload: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def validate_payload_for_kind(self):
+        required_fields: dict[EvidenceKind, dict[str, type]] = {
+            EvidenceKind.SBOM: {"components": int},
+            EvidenceKind.VULNERABILITY_SCAN: {"critical": int, "high": int},
+            EvidenceKind.SECRET_SCAN: {"findings": int},
+            EvidenceKind.SIGNATURE: {"verified": bool},
+        }
+        for field_name, expected_type in required_fields[self.kind].items():
+            value = self.payload.get(field_name)
+            if type(value) is not expected_type:
+                raise ValueError(
+                    f"{self.kind.value} payload requires {field_name} as {expected_type.__name__}"
+                )
+            if expected_type is int and value < 0:
+                raise ValueError(f"{field_name} cannot be negative")
+        return self
 
 
 class EvidenceRead(ORMModel):

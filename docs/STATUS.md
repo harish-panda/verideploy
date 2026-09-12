@@ -27,7 +27,9 @@
 - Deterministic Phase 1 policy with approved, warning and blocked outcomes
 - Fail-closed missing evidence behavior and rule-level remediation
 - Dockerfile, PostgreSQL Compose configuration and GitHub Actions CI
-- Ten passing tests with 95% statement coverage, including cross-tenant denial and database backup/restore
+- Thirty-three passing tests with 96% statement coverage across API contracts, policy outcomes, conflicts, tenant isolation and database recovery
+- Duplicate tenant/project/release conflicts return explainable `409` responses instead of unhandled `500` errors
+- Kind-specific evidence payload validation rejects missing, wrong-type and negative values
 - Persistent local SQLite data profile with tested backup and restore commands
 - Initial transparent VeriDeploy brand logo added for the portal, README, report and presentation
 
@@ -39,6 +41,7 @@
 - Background job boundary
 - Minimal portal for the safe and blocked demonstrations
 - OpenAPI snapshot, screenshots and final Phase 1 evidence
+- PostgreSQL/RLS, OIDC/RBAC, concurrency/idempotency and browser E2E suites as those boundaries are implemented
 
 ## Blockers
 

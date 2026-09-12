@@ -6,17 +6,18 @@ This is a living record. A concept is marked complete only after Harish implemen
 
 ### L-01 Repository and Quality Workflow
 
-- **Status:** Ready to learn
+- **Status:** In progress — Harish ran lint, formatting and tests successfully
 - **Purpose:** Understand Git status, focused commits, linting, formatting, tests and evidence.
 - **Files:** `AGENTS.md`, `pyproject.toml`, `.github/workflows/ci.yml`
 - **Practice:** Run all checks, inspect one failure, fix it and explain the CI sequence.
 
 ### L-02 FastAPI Request Flow
 
-- **Status:** Ready to learn
+- **Status:** In progress — Harish created a tenant through HTTP and reproduced a duplicate conflict
 - **Purpose:** Trace a request from route through validation, identity dependency, service, database and response schema.
 - **Files:** `apps/api/src/verideploy/api/`, `schemas.py`, `domain/service.py`
 - **Practice:** Trace `POST /api/v1/releases` and explain every boundary.
+- **Observed failure:** Duplicate tenant slug originally produced an unhandled `500`; the regression now returns an explainable `409` after transaction rollback.
 
 ### L-03 Tenant Isolation
 
@@ -38,4 +39,3 @@ This is a living record. A concept is marked complete only after Harish implemen
 - **Purpose:** Understand SQLite persistence, Docker/PostgreSQL differences and safe presentation recovery.
 - **Files:** `database.py`, `db_admin.py`, `docs/operations/LOCAL-DATA-AND-BACKUP.md`
 - **Practice:** Create a named backup, change test data, restore it and verify the result.
-

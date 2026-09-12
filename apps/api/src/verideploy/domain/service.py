@@ -1,5 +1,9 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from fastapi import HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from verideploy.api.dependencies import RequestIdentity
 from verideploy.domain.enums import ReleaseState
@@ -27,6 +31,21 @@ def not_found(resource: str) -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, f"{resource} not found")
 
 
+@contextmanager
+def translate_conflict(session: Session, *, code: str, message: str) -> Iterator[None]:
+    """Convert expected uniqueness failures into a stable API contract."""
+    try:
+        yield
+        session.commit()
+    except IntegrityError as error:
+        # SQLAlchemy sessions cannot be reused after a failed flush until rolled back.
+        session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": code, "message": message},
+        ) from error
+
+
 def audit(session: Session, identity: RequestIdentity, action: str, target, details=None) -> None:
     session.add(
         AuditEvent(
@@ -44,7 +63,12 @@ def audit(session: Session, identity: RequestIdentity, action: str, target, deta
 def create_tenant(session: Session, data: TenantCreate) -> Tenant:
     tenant = Tenant(**data.model_dump())
     session.add(tenant)
-    session.commit()
+    with translate_conflict(
+        session,
+        code="tenant_slug_conflict",
+        message=f"A tenant with slug '{data.slug}' already exists.",
+    ):
+        session.flush()
     session.refresh(tenant)
     return tenant
 
@@ -60,9 +84,13 @@ def create_project(session: Session, identity: RequestIdentity, data: ProjectCre
     assert_tenant(session, identity)
     project = Project(tenant_id=identity.tenant_id, **data.model_dump())
     session.add(project)
-    session.flush()
-    audit(session, identity, "project.created", project)
-    session.commit()
+    with translate_conflict(
+        session,
+        code="project_slug_conflict",
+        message=f"A project with slug '{data.slug}' already exists in this tenant.",
+    ):
+        session.flush()
+        audit(session, identity, "project.created", project)
     session.refresh(project)
     return project
 
@@ -83,9 +111,13 @@ def create_workload(session: Session, identity: RequestIdentity, data: WorkloadC
         profile=data.profile,
     )
     session.add(workload)
-    session.flush()
-    audit(session, identity, "workload.created", workload)
-    session.commit()
+    with translate_conflict(
+        session,
+        code="workload_name_conflict",
+        message=f"A workload named '{data.name}' already exists in this project.",
+    ):
+        session.flush()
+        audit(session, identity, "workload.created", workload)
     session.refresh(workload)
     return workload
 
@@ -107,9 +139,13 @@ def create_release(session: Session, identity: RequestIdentity, data: ReleaseCre
         created_by=identity.actor_id,
     )
     session.add(release)
-    session.flush()
-    audit(session, identity, "release.created", release, {"digest": release.artifact_digest})
-    session.commit()
+    with translate_conflict(
+        session,
+        code="release_artifact_conflict",
+        message="A release for this workload and artifact digest already exists.",
+    ):
+        session.flush()
+        audit(session, identity, "release.created", release, {"digest": release.artifact_digest})
     session.refresh(release)
     return release
 
