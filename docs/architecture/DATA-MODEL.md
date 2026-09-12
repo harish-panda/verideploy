@@ -1,0 +1,33 @@
+# Data Model and Tenant Boundaries
+
+## Ownership Hierarchy
+
+`Tenant → Project → Workload → Release → Artifact/Evidence/Decision/Deployment`
+
+## Entities
+
+- **tenant:** id, slug, name, status, created_at.
+- **user:** id, external_subject, display_name, email, status.
+- **membership:** tenant_id, user_id, role, status; unique per tenant/user.
+- **project:** id, tenant_id, slug, repository, owner; unique tenant/slug.
+- **environment:** id, tenant_id, name, classification, deployment_target.
+- **workload:** id, tenant_id, project_id, type, name, profile_version, capability_manifest.
+- **release:** id, tenant_id, workload_id, commit_sha, artifact_digest, state, created_by, correlation_id.
+- **artifact:** id, tenant_id, release_id, type, digest, registry_ref.
+- **evidence:** id, tenant_id, release_id, kind, source, schema_version, content_hash, object_ref, observed_at, expires_at, status.
+- **policy/policy_version:** tenant/global owner, version, rules, status, effective dates.
+- **rule_result:** release_id, decision_id, rule_id, outcome, severity, evidence_ids, message, remediation.
+- **release_decision:** id, tenant_id, release_id, policy_version_id, outcome, decided_at, supersedes_id.
+- **approval:** decision_id, tenant_id, actor_id, action, reason, expires_at.
+- **deployment:** release_id, tenant_id, environment_id, strategy, state, requested_digest, deployed_digest.
+- **verification_result:** deployment_id, objective, window, observed_value, threshold, result.
+- **audit_event:** tenant_id, actor_type/id, action, target_type/id, correlation_id, occurred_at, outcome, metadata.
+
+## Isolation Rules
+
+Tenant ID is copied onto every tenant-owned row, validated against parent relationships, included in unique indexes and queries, and encoded in object-storage/GitOps paths. Service authorization is primary; PostgreSQL RLS is defense in depth. Platform-global policies are read-only to tenants. Audit export and cache keys are tenant-bound. Tests must attempt ID guessing, filter omission, cross-tenant joins, object-path traversal and conflicting webhook identity.
+
+## Retention
+
+Metadata remains for the project; raw local evidence is retained through reviews and then governed by configurable retention. Hashes and decision summaries remain after raw evidence expiry. Secrets are redacted before storage/display.
+

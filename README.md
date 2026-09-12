@@ -17,7 +17,7 @@ VeriDeploy is a final-semester project focused on preventing unsafe releases of 
 
 ## Current status
 
-Phase 0 — Foundation and documentation. Application coding has intentionally not started.
+Phase 0 — Foundation and documentation is complete. Phase 1 coding has not started and awaits authorization.
 
 ## Start here
 

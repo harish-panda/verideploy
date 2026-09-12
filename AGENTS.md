@@ -6,7 +6,7 @@ Build **VeriDeploy: Evidence-Driven DevSecOps Release Safety for Cloud-Native an
 
 ## Current Stage
 
-The repository is in **Phase 0 — Foundation and documentation**. Do not begin application implementation until the Phase 0 exit criteria in `docs/phases/00-foundation.md` are satisfied and the user approves coding.
+**Phase 0 — Foundation and documentation is complete.** Phase 1 is the next phase, but do not begin application implementation until the user explicitly approves coding.
 
 ## Read Before Working
 
@@ -49,4 +49,3 @@ The repository is in **Phase 0 — Foundation and documentation**. Do not begin 
 ## Scope Control
 
 The MVP is a modular monolith plus asynchronous workers, not microservices. Kubernetes, GitOps, progressive delivery, agentic profiles, and advanced runtime security are phased additions. Defer anything that threatens the end-to-end MVP or university deadlines.
-

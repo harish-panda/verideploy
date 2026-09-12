@@ -40,3 +40,8 @@ Tenant, User, Membership, Role, Project, Workload, Environment, Release, Artifac
 - Partial evidence is preserved for safe retry.
 - Missing tenant context rejects access.
 
+## Detailed Design
+
+- `DATA-MODEL.md` — entities, tenant keys, isolation and retention
+- `RELEASE-LIFECYCLE.md` — states, transitions, retries and concurrency
+- `../diagrams/` — context, sequence, state, ER and timeline views

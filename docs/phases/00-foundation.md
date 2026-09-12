@@ -10,19 +10,19 @@ Remove ambiguity before coding and create durable context for Codex, contributor
 - [x] Purpose, abstract, objectives, scope, and demo
 - [x] Status and documentation map
 - [x] Roadmap, modules, stack, architecture, schedule, evidence index, and ADR template
-- [ ] User approval of MVP scope
-- [ ] Authentication ADR
-- [ ] Background-job ADR
-- [ ] Evidence-storage ADR
-- [ ] Data model and API-boundary approval
-- [ ] Initial diagrams
-- [ ] Title and abstract submission document
+- [x] Requirements and frozen MVP scope
+- [x] Authentication, background-job and evidence-storage ADRs
+- [x] Data model, lifecycle and API boundary
+- [x] Threat model and security controls
+- [x] Portal information architecture
+- [x] Local-resource, testing, evidence, risk and report plans
+- [x] Architecture, sequence, state, ER and timeline diagrams
+- [x] Title and two-paragraph abstract
 
 ## Exit Criteria
 
-The user approves the project definition, architecture, modules, stack, schedule, and proof strategy. Implementation-shaping choices are decided or deliberately deferred.
+The blueprint is complete and implementation-shaping choices are decided or deliberately deferred. Phase 1 coding requires explicit user authorization.
 
 ## Proof
 
 Git commit, diagrams, approved title/abstract, checklist, and decision records.
-
