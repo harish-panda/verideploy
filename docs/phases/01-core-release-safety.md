@@ -21,7 +21,8 @@ Accept a release, store evidence, evaluate policy, explain a decision, and recor
 - [ ] OIDC-compatible authentication and role enforcement
 - [ ] Release-transition and idempotency enforcement
 - [ ] Background-worker interface
-- [ ] Minimal demonstration portal
+- [ ] Production-quality demonstration portal following the frontend quality standard
+- [ ] Phase 1 learning outcomes practiced and recorded
 - [ ] API snapshot, screenshots and evidence bundle
 
 ## Exit Criteria
@@ -34,4 +35,4 @@ Tests, API snapshot, decision screenshots, isolation evidence, and audit records
 
 ## Current Validation
 
-Seven tests pass with 98% statement coverage. Safe, warning, blocked, missing-evidence, audit and cross-tenant scenarios are automated. This is an initial milestone, not the Phase 1 exit gate.
+Ten tests pass with 95% statement coverage. Safe, warning, blocked, missing-evidence, audit, cross-tenant and database-recovery scenarios are automated. This is an initial milestone, not the Phase 1 exit gate.

@@ -3,6 +3,7 @@
 **Last updated:** 2026-09-12  
 **Current phase:** Phase 1 — Core Release-Safety Vertical Slice
 **Coding status:** In progress
+**Development mode:** Learner-led pairing; Codex acts as senior engineer, teacher and reviewer
 **Repository:** `main`, connected to `origin`
 
 ## Completed
@@ -26,7 +27,7 @@
 - Deterministic Phase 1 policy with approved, warning and blocked outcomes
 - Fail-closed missing evidence behavior and rule-level remediation
 - Dockerfile, PostgreSQL Compose configuration and GitHub Actions CI
-- Seven passing tests with 98% statement coverage, including cross-tenant denial
+- Ten passing tests with 95% statement coverage, including cross-tenant denial and database backup/restore
 - Persistent local SQLite data profile with tested backup and restore commands
 - Initial transparent VeriDeploy brand logo added for the portal, README, report and presentation
 

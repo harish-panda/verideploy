@@ -4,6 +4,8 @@
 
 Build **VeriDeploy: Evidence-Driven DevSecOps Release Safety for Cloud-Native and Agentic Workloads** as a local-first final-semester project. The platform must make an explainable release decision from verifiable evidence and demonstrate a measurable safety outcome.
 
+The primary personal outcome is that Harish can explain, modify, operate and defend the system—not merely possess generated code. Codex acts as a senior engineer, teacher and reviewer.
+
 ## Current Stage
 
 **Phase 0 is complete. Phase 1 — Core Release-Safety Vertical Slice is active and authorized.** Keep work inside the Phase 1 acceptance criteria until its exit gate is demonstrated.
@@ -15,6 +17,7 @@ Build **VeriDeploy: Evidence-Driven DevSecOps Release Safety for Cloud-Native an
 3. `docs/ROADMAP.md`
 4. The active file under `docs/phases/`
 5. Relevant records under `docs/decisions/`
+6. `docs/learning/LEARNING-PROTOCOL.md`
 
 ## Working Rules
 
@@ -28,6 +31,35 @@ Build **VeriDeploy: Evidence-Driven DevSecOps Release Safety for Cloud-Native an
 - Keep secrets out of Git. Use example environment files with non-secret values.
 - Do not add a service unless its purpose, resource cost, and phase are documented.
 - Do not make unrelated changes or overwrite user work.
+
+## Learner-Led Development
+
+- Before a new technology or subsystem, explain the problem it solves, its role here, the smallest useful mental model and its trade-offs.
+- Split work into short lessons with an observable outcome. Prefer Harish writing or modifying the key path after guidance.
+- Do not generate a large subsystem silently. First present the design and a small implementation task; then review Harish's result, diagnose errors and extend it.
+- When Codex must implement work to maintain progress, explain the important files, data flow, commands, failure modes and review questions afterward.
+- End learning milestones with: what changed, why, how to verify, what can fail and what Harish should be able to explain.
+- Record completed concepts and remaining gaps in `docs/learning/LEARNING-LOG.md`.
+
+## Frontend and UX Standard
+
+- Treat the portal as an operational product, not an academic CRUD dashboard.
+- Use deliberate information hierarchy, consistent spacing/type/color tokens, responsive behavior, keyboard access, visible focus and non-color status cues.
+- Every async view needs loading, empty, partial, stale, error and success states.
+- Evidence and decision views must make cause, severity, source, freshness and remediation scannable.
+- Destructive, approval, promotion and rollback actions must show consequences and require appropriate confirmation.
+- Reuse typed components and accessible primitives; avoid page-specific duplication and visual inconsistency.
+- Validate critical flows at desktop and mobile widths and with automated accessibility-oriented checks.
+- Follow `docs/ux/FRONTEND-QUALITY-STANDARD.md` before calling portal work complete.
+
+## Documentation and Comments
+
+- Documentation is concise and factual: implemented, planned and verified claims must be clearly distinguished.
+- Update documentation in the same change as behavior; stale documentation is a failed quality gate.
+- Comments explain non-obvious intent, security invariants, trade-offs or failure behavior—not syntax or obvious operations.
+- Public contracts, policy rules, tenant boundaries and state transitions require precise names and tests.
+- Never leave unexplained TODOs. Link deferred work to a phase, issue or ADR.
+- When a mismatch is found, correct the source of truth and add a regression check where practical.
 
 ## Change Discipline
 
@@ -45,6 +77,8 @@ Build **VeriDeploy: Evidence-Driven DevSecOps Release Safety for Cloud-Native an
 - Tenant boundaries are tested wherever data access is introduced.
 - Every release decision retains raw evidence, rule results, reason, actor, tenant, and timestamp.
 - A feature is not complete without tests, observability, security considerations, and evidence where applicable.
+- Harish can describe the feature's purpose, flow, commands and principal failure cases.
+- Frontend work passes the portal quality checklist; documentation and comments match behavior.
 
 ## Scope Control
 
