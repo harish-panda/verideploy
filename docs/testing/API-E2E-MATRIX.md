@@ -20,6 +20,8 @@ These tests execute real HTTP requests through FastAPI routing, Pydantic validat
 | Release retry | Same tenant, key and request | Original release with `Idempotency-Replayed: true` |
 | Idempotency misuse | Same tenant and key with changed request | Explainable `409` |
 | Concurrent retry | Two simultaneous requests with the same key | One release ID; one original and one replay |
+| Evaluation job | Queue, complete and retrieve job | Tenant-scoped success with decision ID |
+| Worker failure | Evaluation raises internal error | Durable failed state with redacted error code |
 | Evidence schema | Missing, wrong-type or negative kind-specific values | `422` |
 | Evidence update | Same release/kind submitted again | Replace singleton and audit change |
 | Fail closed | Missing or unavailable mandatory evidence | `blocked` |
@@ -32,7 +34,7 @@ These tests execute real HTTP requests through FastAPI routing, Pydantic validat
 
 ## Current Result
 
-- 50 tests passed
+- 63 tests passed
 - 96% statement coverage
 - Ruff lint and format checks passed
 - Concurrent retry case also passed five consecutive focused runs
@@ -44,7 +46,7 @@ Coverage is a signal, not proof of correctness. Assertions, boundary selection, 
 - PostgreSQL integration and row-level-security tests
 - OIDC token validation, expiry, issuer, audience and role tests
 - Approval separation-of-duty tests
-- Worker retry, poison-job and unavailable-dependency tests
+- Worker retry and poison-job tests when the Redis dispatcher is introduced
 - Pagination, filtering and rate/size-limit tests when those contracts exist
 - Browser E2E and accessibility tests for the portal
 - Docker Compose smoke test in CI

@@ -27,7 +27,7 @@
 - Deterministic Phase 1 policy with approved, warning and blocked outcomes
 - Fail-closed missing evidence behavior and rule-level remediation
 - Dockerfile, PostgreSQL Compose configuration and GitHub Actions CI
-- Fifty-nine passing tests with 95% statement coverage across APIs, identity, RBAC, policies, lifecycle, concurrency, isolation, recovery and migrations
+- Sixty-three passing tests with 96% statement coverage across APIs, identity, RBAC, policies, lifecycle, jobs, concurrency, isolation, recovery and migrations
 - Duplicate tenant/project/release conflicts return explainable `409` responses instead of unhandled `500` errors
 - Kind-specific evidence payload validation rejects missing, wrong-type and negative values
 - Alembic initial schema with upgrade, parity, downgrade and re-upgrade validation
@@ -35,12 +35,12 @@
 - Evidence revisions invalidate stale decisions, and repeat evaluation reuses the decision for an unchanged evidence snapshot
 - Release creation requires a tenant-scoped idempotency key; identical and concurrent retries reuse one release while mismatched reuse returns `409`
 - OIDC-compatible bearer adapter validates signature, issuer, audience, expiry, subject, tenant and role; endpoint RBAC denies unauthorized mutations
+- Durable evaluation jobs expose queued, running, succeeded and failed states; the local dispatcher redacts failure details and retains tenant-scoped status
 - Persistent local SQLite data profile with tested backup and restore commands
 - Initial transparent VeriDeploy brand logo added for the portal, README, report and presentation
 
 ## Remaining Phase 1 Work
 
-- Background job boundary
 - Minimal portal for the safe and blocked demonstrations
 - OpenAPI snapshot, screenshots and final Phase 1 evidence
 - PostgreSQL/RLS and browser E2E suites as those boundaries are implemented

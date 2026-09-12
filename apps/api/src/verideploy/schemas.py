@@ -149,3 +149,19 @@ class AuditEventRead(ORMModel):
     outcome: str
     details: dict[str, Any]
     occurred_at: datetime
+
+
+class BackgroundJobRead(ORMModel):
+    id: str
+    tenant_id: str
+    actor_id: str
+    job_type: str
+    target_type: str
+    target_id: str
+    status: str
+    result_id: str | None
+    error_code: str | None
+    attempts: int
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None

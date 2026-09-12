@@ -11,6 +11,7 @@ from verideploy.domain.enums import ReleaseState
 from verideploy.domain.lifecycle import transition
 from verideploy.domain.models import (
     AuditEvent,
+    BackgroundJob,
     Decision,
     Evidence,
     IdempotencyRecord,
@@ -235,6 +236,38 @@ def get_release(session: Session, identity: RequestIdentity, release_id: str) ->
     if release is None:
         raise not_found("Release")
     return release
+
+
+def enqueue_evaluation(
+    session: Session, identity: RequestIdentity, release_id: str
+) -> BackgroundJob:
+    release = get_release(session, identity, release_id)
+    job = BackgroundJob(
+        tenant_id=identity.tenant_id,
+        actor_id=identity.actor_id,
+        job_type="release.evaluate",
+        target_type="release",
+        target_id=release.id,
+        status="queued",
+    )
+    session.add(job)
+    session.flush()
+    audit(session, identity, "evaluation.queued", job, {"release_id": release.id})
+    session.commit()
+    session.refresh(job)
+    return job
+
+
+def get_background_job(session: Session, identity: RequestIdentity, job_id: str) -> BackgroundJob:
+    job = session.scalar(
+        select(BackgroundJob).where(
+            BackgroundJob.id == job_id,
+            BackgroundJob.tenant_id == identity.tenant_id,
+        )
+    )
+    if job is None:
+        raise not_found("Background job")
+    return job
 
 
 def add_evidence(

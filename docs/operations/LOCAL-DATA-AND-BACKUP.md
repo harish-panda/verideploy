@@ -64,3 +64,5 @@ Back up before applying a new revision:
 Revision `0002_evidence_revision` adds a monotonically increasing evidence version to each release and records that version on each decision. This prevents a retry from creating duplicate decisions and prevents a decision from silently remaining valid after its evidence changes.
 
 Revision `0003_release_idempotency` stores tenant-scoped release request keys and fingerprints. These records are operational data and must remain in backups so a delayed CI retry cannot recreate an old operation after restore.
+
+Revision `0004_background_jobs` stores durable evaluation-job state. A restored database therefore retains completed and failed job history; queued jobs require explicit recovery handling before a future external worker automatically resumes them.

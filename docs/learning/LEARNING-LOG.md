@@ -68,3 +68,10 @@ This is a living record. A concept is marked complete only after Harish implemen
 - **Purpose:** Separate authentication from authorization and understand signature, issuer, audience, expiry, subject, tenant and role validation.
 - **Files:** `security/tokens.py`, `api/dependencies.py`, `api/routes.py`, `test_auth.py`
 - **Practice:** Compare a developer token with a viewer token, alter one signed claim, and explain why the request fails before domain code runs.
+
+### L-10 Durable Background Work
+
+- **Status:** Ready to learn - durable job model, runner and local dispatcher exist
+- **Purpose:** Understand why long-running work leaves the HTTP request, why job state belongs in the database, and why worker failures must not leak exception details.
+- **Files:** `jobs.py`, `domain/models.py`, `domain/service.py`, `migrations/versions/0004_background_jobs.py`, `test_jobs.py`
+- **Practice:** Queue an evaluation, inspect its completed record, force the tested failure path, and explain how a future Redis adapter can call the same runner.

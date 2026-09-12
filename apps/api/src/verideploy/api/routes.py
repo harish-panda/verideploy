@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from verideploy.api.dependencies import RequestIdentity, require_roles
@@ -8,8 +8,10 @@ from verideploy.database import get_session
 from verideploy.domain import service
 from verideploy.domain.enums import Role
 from verideploy.domain.models import AuditEvent, Decision, Evidence, RuleResult
+from verideploy.jobs import run_evaluation_job
 from verideploy.schemas import (
     AuditEventRead,
+    BackgroundJobRead,
     DecisionRead,
     EvidenceCreate,
     EvidenceRead,
@@ -101,6 +103,27 @@ def decision_read(session: Session, decision: Decision) -> DecisionRead:
 @router.post("/releases/{release_id}/evaluate", response_model=DecisionRead)
 def evaluate_release(release_id: str, session: DB, identity: EvaluatorIdentity):
     return decision_read(session, service.evaluate_release(session, identity, release_id))
+
+
+@router.post(
+    "/releases/{release_id}/evaluation-jobs",
+    response_model=BackgroundJobRead,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def enqueue_evaluation(
+    release_id: str,
+    background_tasks: BackgroundTasks,
+    session: DB,
+    identity: EvaluatorIdentity,
+):
+    job = service.enqueue_evaluation(session, identity, release_id)
+    background_tasks.add_task(run_evaluation_job, job.id)
+    return job
+
+
+@router.get("/jobs/{job_id}", response_model=BackgroundJobRead)
+def background_job(job_id: str, session: DB, identity: ReaderIdentity):
+    return service.get_background_job(session, identity, job_id)
 
 
 @router.get("/releases/{release_id}", response_model=ReleaseDetail)

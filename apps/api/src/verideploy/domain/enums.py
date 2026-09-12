@@ -48,3 +48,10 @@ class Role(StrEnum):
     APPROVER = "approver"
     VIEWER = "viewer"
     CI_IDENTITY = "ci_identity"
+
+
+class JobStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
