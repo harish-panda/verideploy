@@ -3,12 +3,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from verideploy.api.routes import router
-from verideploy.database import Base, engine
+from verideploy.database import engine
+from verideploy.migrations import upgrade_database
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    upgrade_database()
     yield
 
 

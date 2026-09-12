@@ -49,3 +49,14 @@ Immediately run `info`, start the API and verify the main demo records.
 5. Keep a JSON evidence/demo fixture as a second recovery path.
 6. Do not run Docker volume-pruning or delete `.local/` before the presentation.
 
+## Schema Migrations
+
+Back up before applying a new revision:
+
+```bash
+.venv/bin/python -m verideploy.db_admin backup
+.venv/bin/alembic current
+.venv/bin/alembic upgrade head
+```
+
+`upgrade` executes schema changes. `stamp` only records a revision and is safe solely after verifying an existing schema already matches that revision.

@@ -27,15 +27,16 @@
 - Deterministic Phase 1 policy with approved, warning and blocked outcomes
 - Fail-closed missing evidence behavior and rule-level remediation
 - Dockerfile, PostgreSQL Compose configuration and GitHub Actions CI
-- Thirty-three passing tests with 96% statement coverage across API contracts, policy outcomes, conflicts, tenant isolation and database recovery
+- Thirty-four passing tests with 96% statement coverage across APIs, policies, isolation, recovery and migrations
 - Duplicate tenant/project/release conflicts return explainable `409` responses instead of unhandled `500` errors
 - Kind-specific evidence payload validation rejects missing, wrong-type and negative values
+- Alembic initial schema with upgrade, parity, downgrade and re-upgrade validation
+- Existing local database backed up, schema-checked and stamped at `0001_initial_schema`
 - Persistent local SQLite data profile with tested backup and restore commands
 - Initial transparent VeriDeploy brand logo added for the portal, README, report and presentation
 
 ## Remaining Phase 1 Work
 
-- Alembic migrations and PostgreSQL integration test
 - OIDC-compatible identity adapter and role authorization
 - Explicit release-transition enforcement and mutation idempotency
 - Background job boundary

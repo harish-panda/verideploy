@@ -41,6 +41,16 @@ python3 -m venv .venv
 
 Open `http://localhost:8000/docs` for the interactive API contract. Protected Phase 1 routes currently require `X-Tenant-ID` and `X-Actor-ID` development headers; this is not the final authentication mechanism.
 
+Database schemas are versioned with Alembic. Inspect or apply revisions with:
+
+```bash
+.venv/bin/alembic current
+.venv/bin/alembic upgrade head
+.venv/bin/alembic history
+```
+
+Local API startup also upgrades to the current revision. Do not use `alembic stamp` on an unknown database; stamping records a revision without executing its schema operations.
+
 The default database is persistent local SQLite at `.local/data/verideploy.db`, outside Docker. Manage presentation backups with:
 
 ```bash

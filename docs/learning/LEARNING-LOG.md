@@ -39,3 +39,11 @@ This is a living record. A concept is marked complete only after Harish implemen
 - **Purpose:** Understand SQLite persistence, Docker/PostgreSQL differences and safe presentation recovery.
 - **Files:** `database.py`, `db_admin.py`, `docs/operations/LOCAL-DATA-AND-BACKUP.md`
 - **Practice:** Create a named backup, change test data, restore it and verify the result.
+
+### L-06 Versioned Database Migrations
+
+- **Status:** Ready to learn — implementation and migration tests exist
+- **Purpose:** Distinguish models, schema, data, migrations, backups and revision stamps.
+- **Files:** `alembic.ini`, `migrations/`, `verideploy/migrations.py`, `test_migrations.py`
+- **Observed transition:** The pre-Alembic local database matched model metadata, was backed up and then stamped at `0001_initial_schema` without recreating its tables.
+- **Practice:** Run `alembic current`, inspect history, migrate a temporary database down to base and back to head, then explain why stamping is not the same as upgrading.

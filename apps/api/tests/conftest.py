@@ -10,12 +10,15 @@ os.environ["VERIDEPLOY_DATABASE_URL"] = f"sqlite:///{database_file.name}"
 
 from verideploy.database import Base, engine  # noqa: E402
 from verideploy.main import app  # noqa: E402
+from verideploy.migrations import upgrade_database  # noqa: E402
 
 
 @pytest.fixture
 def client():
     Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
+    with engine.begin() as connection:
+        connection.exec_driver_sql("DROP TABLE IF EXISTS alembic_version")
+    upgrade_database()
     with TestClient(app) as test_client:
         yield test_client
 
