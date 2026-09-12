@@ -6,7 +6,22 @@ Accept a release, store evidence, evaluate policy, explain a decision, and recor
 
 ## Deliverables
 
-Tenant, project, workload, release, evidence, policy, decision and audit foundations; tenant-isolation tests; release state machine; ingestion API; versioned policy contract; approved/warning/blocked outcomes; minimal portal; containers; and CI checks.
+- [x] FastAPI project and modular domain structure
+- [x] Tenant, project, workload, release, evidence, decision, rule and audit models
+- [x] Tenant-scoped creation and inspection APIs
+- [x] Synthetic evidence ingestion
+- [x] Versioned deterministic policy contract
+- [x] Approved, warning and blocked outcomes with remediation
+- [x] Fail-closed missing evidence
+- [x] Tenant-isolation and audit tests
+- [x] Dockerfile, PostgreSQL Compose service and initial CI
+- [ ] Alembic migration baseline
+- [ ] PostgreSQL integration validation
+- [ ] OIDC-compatible authentication and role enforcement
+- [ ] Release-transition and idempotency enforcement
+- [ ] Background-worker interface
+- [ ] Minimal demonstration portal
+- [ ] API snapshot, screenshots and evidence bundle
 
 ## Exit Criteria
 
@@ -16,3 +31,6 @@ A reviewer can submit two evidence sets, observe passing and blocked decisions, 
 
 Tests, API snapshot, decision screenshots, isolation evidence, and audit records.
 
+## Current Validation
+
+Seven tests pass with 98% statement coverage. Safe, warning, blocked, missing-evidence, audit and cross-tenant scenarios are automated. This is an initial milestone, not the Phase 1 exit gate.

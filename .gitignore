@@ -25,6 +25,7 @@ venv/
 dist/
 build/
 *.egg-info/
+*.db
 
 # Node.js
 node_modules/

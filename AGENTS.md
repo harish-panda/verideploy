@@ -6,7 +6,7 @@ Build **VeriDeploy: Evidence-Driven DevSecOps Release Safety for Cloud-Native an
 
 ## Current Stage
 
-**Phase 0 — Foundation and documentation is complete.** Phase 1 is the next phase, but do not begin application implementation until the user explicitly approves coding.
+**Phase 0 is complete. Phase 1 — Core Release-Safety Vertical Slice is active and authorized.** Keep work inside the Phase 1 acceptance criteria until its exit gate is demonstrated.
 
 ## Read Before Working
 

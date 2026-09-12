@@ -1,8 +1,8 @@
 # Project Status
 
 **Last updated:** 2026-09-12  
-**Current phase:** Phase 0 complete; Phase 1 awaiting authorization
-**Coding status:** Not started by design  
+**Current phase:** Phase 1 — Core Release-Safety Vertical Slice
+**Coding status:** In progress
 **Repository:** `main`, connected to `origin`
 
 ## Completed
@@ -17,9 +17,25 @@
 - Resource, testing, evidence, risk and report plans completed.
 - Five version-controlled diagrams completed.
 
-## Pending User Gate
+## Phase 1 Completed So Far
 
-- Approve Phase 1 application scaffolding and vertical-slice implementation.
+- Python 3.12/FastAPI project and modular domain structure
+- SQLAlchemy models for tenants, projects, workloads, releases, evidence, decisions, rules and audit events
+- Development tenant/actor identity boundary
+- Tenant-scoped project, workload, release, evidence, decision and audit APIs
+- Deterministic Phase 1 policy with approved, warning and blocked outcomes
+- Fail-closed missing evidence behavior and rule-level remediation
+- Dockerfile, PostgreSQL Compose configuration and GitHub Actions CI
+- Seven passing tests with 98% statement coverage, including cross-tenant denial
+
+## Remaining Phase 1 Work
+
+- Alembic migrations and PostgreSQL integration test
+- OIDC-compatible identity adapter and role authorization
+- Explicit release-transition enforcement and mutation idempotency
+- Background job boundary
+- Minimal portal for the safe and blocked demonstrations
+- OpenAPI snapshot, screenshots and final Phase 1 evidence
 
 ## Blockers
 
@@ -27,7 +43,7 @@
 
 ## Next Authorized Work
 
-No application code until the user explicitly authorizes Phase 1.
+Continue the Phase 1 vertical slice; do not start Phase 2 scanner integrations.
 
 ## Phase 0 Result
 

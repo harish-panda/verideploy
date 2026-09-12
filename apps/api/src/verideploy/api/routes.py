@@ -1,0 +1,91 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from verideploy.api.dependencies import RequestIdentity, request_identity
+from verideploy.database import get_session
+from verideploy.domain import service
+from verideploy.domain.models import AuditEvent, Decision, Evidence, RuleResult
+from verideploy.schemas import (
+    AuditEventRead,
+    DecisionRead,
+    EvidenceCreate,
+    EvidenceRead,
+    ProjectCreate,
+    ProjectRead,
+    ReleaseCreate,
+    ReleaseDetail,
+    ReleaseRead,
+    RuleResultRead,
+    TenantCreate,
+    TenantRead,
+    WorkloadCreate,
+    WorkloadRead,
+)
+
+router = APIRouter(prefix="/api/v1")
+DB = Annotated[Session, Depends(get_session)]
+Identity = Annotated[RequestIdentity, Depends(request_identity)]
+
+
+@router.post("/tenants", response_model=TenantRead, status_code=status.HTTP_201_CREATED)
+def create_tenant(data: TenantCreate, session: DB):
+    return service.create_tenant(session, data)
+
+
+@router.post("/projects", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)
+def create_project(data: ProjectCreate, session: DB, identity: Identity):
+    return service.create_project(session, identity, data)
+
+
+@router.post("/workloads", response_model=WorkloadRead, status_code=status.HTTP_201_CREATED)
+def create_workload(data: WorkloadCreate, session: DB, identity: Identity):
+    return service.create_workload(session, identity, data)
+
+
+@router.post("/releases", response_model=ReleaseRead, status_code=status.HTTP_201_CREATED)
+def create_release(data: ReleaseCreate, session: DB, identity: Identity):
+    return service.create_release(session, identity, data)
+
+
+@router.post("/releases/{release_id}/evidence", response_model=EvidenceRead)
+def add_evidence(release_id: str, data: EvidenceCreate, session: DB, identity: Identity):
+    return service.add_evidence(session, identity, release_id, data)
+
+
+def decision_read(session: Session, decision: Decision) -> DecisionRead:
+    rules = list(session.scalars(select(RuleResult).where(RuleResult.decision_id == decision.id)))
+    return DecisionRead(
+        **DecisionRead.model_validate(decision).model_dump(exclude={"rule_results"}),
+        rule_results=[RuleResultRead.model_validate(rule) for rule in rules],
+    )
+
+
+@router.post("/releases/{release_id}/evaluate", response_model=DecisionRead)
+def evaluate_release(release_id: str, session: DB, identity: Identity):
+    return decision_read(session, service.evaluate_release(session, identity, release_id))
+
+
+@router.get("/releases/{release_id}", response_model=ReleaseDetail)
+def release_detail(release_id: str, session: DB, identity: Identity):
+    release = service.get_release(session, identity, release_id)
+    evidence = list(session.scalars(select(Evidence).where(Evidence.release_id == release.id)))
+    decisions = list(session.scalars(select(Decision).where(Decision.release_id == release.id)))
+    return ReleaseDetail(
+        **ReleaseRead.model_validate(release).model_dump(),
+        evidence=[EvidenceRead.model_validate(item) for item in evidence],
+        decisions=[decision_read(session, item) for item in decisions],
+    )
+
+
+@router.get("/audit-events", response_model=list[AuditEventRead])
+def audit_events(session: DB, identity: Identity):
+    service.assert_tenant(session, identity)
+    return list(
+        session.scalars(
+            select(AuditEvent)
+            .where(AuditEvent.tenant_id == identity.tenant_id)
+            .order_by(AuditEvent.occurred_at.desc())
+        )
+    )

@@ -17,7 +17,7 @@ VeriDeploy is a final-semester project focused on preventing unsafe releases of 
 
 ## Current status
 
-Phase 0 — Foundation and documentation is complete. Phase 1 coding has not started and awaits authorization.
+Phase 0 is complete. Phase 1 — Core Release-Safety Vertical Slice is in progress.
 
 ## Start here
 
@@ -26,3 +26,27 @@ Phase 0 — Foundation and documentation is complete. Phase 1 coding has not sta
 3. [`docs/STATUS.md`](docs/STATUS.md) — current state and immediate queue
 4. [`docs/ROADMAP.md`](docs/ROADMAP.md) — delivery phases
 5. [`docs/README.md`](docs/README.md) — complete documentation map
+
+## Run the Phase 1 API
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[dev]'
+.venv/bin/uvicorn verideploy.main:app --app-dir apps/api/src --reload
+```
+
+Open `http://localhost:8000/docs` for the interactive API contract. Protected Phase 1 routes currently require `X-Tenant-ID` and `X-Actor-ID` development headers; this is not the final authentication mechanism.
+
+To use PostgreSQL in containers:
+
+```bash
+docker compose up --build
+```
+
+Run validation:
+
+```bash
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+.venv/bin/pytest --cov=verideploy --cov-report=term-missing
+```
