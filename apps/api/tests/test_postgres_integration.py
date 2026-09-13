@@ -6,7 +6,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from conftest import cosign_report, cyclonedx_report, slsa_report, trivy_report
 from fastapi import HTTPException
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 from verideploy.api.dependencies import RequestIdentity
 from verideploy.database import Base
@@ -131,3 +131,50 @@ def test_postgres_schema_and_release_decision_flow(postgres_engine):
                 release.id,
             )
         assert denial.value.status_code == 404
+
+
+def test_postgres_non_owner_role_is_filtered_by_tenant_rls(postgres_engine):
+    with postgres_engine.begin() as connection:
+        alpha_id = connection.scalar(
+            text(
+                "INSERT INTO tenants (id, slug, name, created_at) "
+                "VALUES ('00000000-0000-0000-0000-000000000001', 'rls-alpha', 'RLS Alpha', now()) "
+                "RETURNING id"
+            )
+        )
+        beta_id = connection.scalar(
+            text(
+                "INSERT INTO tenants (id, slug, name, created_at) "
+                "VALUES ('00000000-0000-0000-0000-000000000002', 'rls-beta', 'RLS Beta', now()) "
+                "RETURNING id"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO projects "
+                "(id, tenant_id, slug, name, repository_url, created_at) VALUES "
+                "('10000000-0000-0000-0000-000000000001', :alpha, 'alpha', 'Alpha', "
+                "'https://example.com/alpha', now()), "
+                "('10000000-0000-0000-0000-000000000002', :beta, 'beta', 'Beta', "
+                "'https://example.com/beta', now())"
+            ),
+            {"alpha": alpha_id, "beta": beta_id},
+        )
+        connection.execute(text("DROP ROLE IF EXISTS verideploy_rls_test"))
+        connection.execute(text("CREATE ROLE verideploy_rls_test NOLOGIN"))
+        connection.execute(text("GRANT USAGE ON SCHEMA public TO verideploy_rls_test"))
+        connection.execute(text("GRANT SELECT ON projects TO verideploy_rls_test"))
+
+    try:
+        with postgres_engine.begin() as connection:
+            connection.execute(text("SET LOCAL ROLE verideploy_rls_test"))
+            connection.execute(
+                text("SELECT set_config('verideploy.tenant_id', :tenant_id, true)"),
+                {"tenant_id": alpha_id},
+            )
+            visible = connection.execute(text("SELECT tenant_id, slug FROM projects")).all()
+            assert visible == [(alpha_id, "alpha")]
+    finally:
+        with postgres_engine.begin() as connection:
+            connection.execute(text("DROP OWNED BY verideploy_rls_test"))
+            connection.execute(text("DROP ROLE IF EXISTS verideploy_rls_test"))

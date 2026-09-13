@@ -9,6 +9,7 @@ The resource list below is the target contract. The current implementation accep
 - `GET /me`, `GET /tenants`, `GET /tenants/{tenantId}/members`
 - `GET|POST /tenants/{tenantId}/projects`
 - `GET|POST /tenants/{tenantId}/workloads`
+- `GET /workloads`, `GET /workloads/{workloadId}`
 - `GET|POST /tenants/{tenantId}/releases`
 - `GET /tenants/{tenantId}/releases/{releaseId}`
 - `POST /.../releases/{releaseId}/evidence`
@@ -27,6 +28,7 @@ The resource list below is the target contract. The current implementation accep
 - `POST /.../rollouts/{rolloutId}/approve`
 - `GET /tenants/{tenantId}/policies`
 - `GET /tenants/{tenantId}/audit-events`
+- `GET|PATCH /tenant-controls`, `GET /retention-preview`
 - `GET /.../releases/{releaseId}/evidence-bundle`
 - `GET /health/live`, `GET /health/ready`, `GET /metrics`
 
@@ -47,6 +49,14 @@ pass. A failure aborts candidate traffic; a pass promotes automatically or enter
 `awaiting_approval`. Pause, resume, abort and rollback transitions require a reason.
 Manual approval accepts only platform-admin, tenant-admin or approver identities and
 rejects the original release creator to preserve separation of duties.
+
+Phase 5 validates `profile` by workload type before persistence. Applications declare
+service exposure and identity; AI agents declare model, capability, tool, scope, memory
+and telemetry boundaries; MCP servers declare protocol, transport, HTTPS endpoint,
+authorization, consent and task binding. New releases add `phase5-workload-v1` rule
+results to the same decision object for every workload type. Tenant admins may change bounded
+quotas and retention windows. Retention preview is read-only. On PostgreSQL, non-owner
+roles are additionally filtered by tenant RLS policies.
 
 ## Contract Rules
 

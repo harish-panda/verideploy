@@ -4,6 +4,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from verideploy.domain.enums import EvidenceKind, EvidenceStatus, WorkloadType
+from verideploy.domain.workload_profiles import validate_workload_profile
 
 
 class ORMModel(BaseModel):
@@ -20,6 +21,32 @@ class TenantRead(ORMModel):
     slug: str
     name: str
     created_at: datetime
+
+
+class TenantControlsUpdate(BaseModel):
+    max_projects: int | None = Field(default=None, ge=1, le=100)
+    max_workloads_per_project: int | None = Field(default=None, ge=1, le=100)
+    max_releases_per_workload: int | None = Field(default=None, ge=1, le=10_000)
+    evidence_retention_days: int | None = Field(default=None, ge=7, le=3650)
+    audit_retention_days: int | None = Field(default=None, ge=30, le=3650)
+
+
+class TenantControlsRead(ORMModel):
+    tenant_id: str
+    max_projects: int
+    max_workloads_per_project: int
+    max_releases_per_workload: int
+    evidence_retention_days: int
+    audit_retention_days: int
+    updated_by: str | None
+    updated_at: datetime
+
+
+class RetentionPreviewRead(BaseModel):
+    evidence_candidates: int
+    audit_candidates: int
+    evidence_cutoff: datetime
+    audit_cutoff: datetime
 
 
 class ProjectCreate(BaseModel):
@@ -42,6 +69,11 @@ class WorkloadCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     workload_type: WorkloadType
     profile: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def normalize_profile(self):
+        self.profile = validate_workload_profile(self.workload_type, self.profile)
+        return self
 
 
 class WorkloadRead(ORMModel):
@@ -210,6 +242,7 @@ class ReleaseRead(ORMModel):
 
 
 class ReleaseDetail(ReleaseRead):
+    workload: WorkloadRead
     evidence: list[EvidenceRead]
     decisions: list[DecisionRead]
     deployments: list["DeploymentRead"] = Field(default_factory=list)

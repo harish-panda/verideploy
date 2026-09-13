@@ -119,27 +119,56 @@ async function pollJob(context: TenantContext, jobId: string): Promise<Backgroun
 
 export async function runScenario(
   context: TenantContext,
-  scenario: 'safe' | 'blocked' | 'unhealthy',
+  scenario: 'safe' | 'blocked' | 'unhealthy' | 'agent' | 'mcp',
 ): Promise<ReleaseDetail> {
   const suffix = `${scenario}-${Date.now().toString(36)}`
   const project = await post<{ id: string }>(context, '/projects', {
     slug: suffix,
-    name: scenario === 'safe'
+    name: scenario === 'agent'
+      ? 'Incident Response Agent'
+      : scenario === 'mcp'
+        ? 'Runbook MCP Server'
+        : scenario === 'safe'
       ? 'Payments Safe Path'
       : scenario === 'unhealthy'
         ? 'Payments Runtime Failure'
         : 'Payments Blocked Path',
     repository_url: 'https://github.com/verideploy/demo-service',
   })
+  const workloadType = scenario === 'agent' ? 'ai_agent' : scenario === 'mcp' ? 'mcp_server' : 'application'
+  const workloadProfile = scenario === 'agent'
+    ? {
+      model_provider: 'OpenAI-compatible', model_id: 'reasoning-model',
+      capabilities: ['incident-summary', 'runbook-search'],
+      tools: [{ name: 'restart_workload', purpose: 'Restart an unhealthy Kubernetes workload', access: 'execute', requires_human_approval: true, scopes: ['deployments:restart'] }],
+      network_egress: ['api.openai.example'], secret_refs: ['secret://agent/model-api-key'],
+      data_classification: 'internal', memory: 'session', memory_retention_days: 1,
+      telemetry_enabled: true,
+    }
+    : scenario === 'mcp'
+      ? {
+        protocol_version: '2026-07-28', transport: 'streamable_http',
+        endpoint: 'https://mcp.verideploy.test/mcp',
+        tools: [{ name: 'search_runbooks', purpose: 'Search approved operational runbooks', access: 'read', scopes: ['runbooks:read'] }],
+        resource_scopes: ['runbooks:read'], secret_refs: ['secret://mcp/oauth-client'],
+        auth_method: 'oauth2', audience_validation: true, issuer_validation: true,
+        token_passthrough: false, user_consent_required: true, task_context_binding: true,
+        telemetry_enabled: true,
+      }
+      : { environment: 'staging' }
   const workload = await post<{ id: string }>(context, '/workloads', {
     project_id: project.id,
-    name: scenario === 'safe'
+    name: scenario === 'agent'
+      ? 'Incident Response Agent'
+      : scenario === 'mcp'
+        ? 'Runbook Search MCP'
+        : scenario === 'safe'
       ? 'Checkout API'
       : scenario === 'unhealthy'
         ? 'Checkout API Unhealthy Canary'
         : 'Checkout API Candidate',
-    workload_type: 'application',
-    profile: { environment: 'staging' },
+    workload_type: workloadType,
+    profile: workloadProfile,
   })
   const seed = crypto.randomUUID().replaceAll('-', '')
   const release = await post<Release>(

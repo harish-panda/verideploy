@@ -30,5 +30,11 @@ Do not commit secrets, unnecessary raw data, or very large generated files.
 | E-0403 | 4 | Pinned Argo Rollouts controller and CRDs run locally; canary and blue-green examples reach `2/2` Available | kind/Kubernetes | controller v1.10.0 `1/1`; server-side manifest validation; two live Rollouts | 2026-09-13 | Done |
 | E-0404 | 4 | Phase 4 resource budget allows rollout surge without removing container limits | Kubernetes incident proof | initial quota denial; corrected 2 GiB/12-pod quota; API rollout and migration `0007` healthy | 2026-09-13 | Done |
 | E-0405 | 4 | Portal communicates promoted and aborted rollout outcomes without relying on color | React/Playwright | 4 component tests; 5 Chrome tests; promoted and aborted screenshots | 2026-09-13 | Done |
+| E-0501 | 5 | Three typed workload profiles share one release lifecycle | API/Pytest | `test_agentic_tenancy.py`; application, AI agent and MCP samples | 2026-09-13 | Done |
+| E-0502 | 5 | Unsafe agent authority, memory and MCP authorization fail with named remediation | Policy/Pytest | `phase5-workload-v1`; safe, blocked and warning cases | 2026-09-13 | Done |
+| E-0503 | 5 | Tenant quotas, RBAC, workload isolation and retention preview fail closed | API/Pytest | `test_agentic_tenancy.py`; explainable `403`, `404` and `409` outcomes | 2026-09-13 | Done |
+| E-0504 | 5 | PostgreSQL provides a second tenant boundary for a non-owner role | PostgreSQL/RLS | migration `0008`; 2 disposable integration tests passed | 2026-09-13 | Done |
+| E-0505 | 5 | Portal explains application, AI-agent and MCP workload security contracts | React/Playwright | 5 component tests; production build; 5 live Chrome tests; `phase5-ai-agent.png`; `phase5-mcp-server.png` | 2026-09-13 | Done |
+| E-0506 | 5 | Existing Compose data was preserved while adopting migrations through Phase 5 | PostgreSQL/backup | schema matched `0001`; backup retained under `.local/backups/`; live revision `0008_agentic_tenant_hardening` | 2026-09-13 | Done |
 
 Capture tests, CI runs, SBOM and scan reports, signatures, policies, screenshots, diagrams, deployment and rollback timelines, metrics, isolation tests, resource observations, and demo recordings.

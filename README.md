@@ -21,7 +21,7 @@ VeriDeploy is a final-semester project focused on preventing unsafe releases of 
 
 ## Current status
 
-Phase 0 through Phase 4 engineering are complete. The local kind cluster runs the API plus real Argo Rollouts canary and blue-green resources; Harish's explanation review and final screenshots remain open before Phase 5.
+Phase 0 through Phase 5 engineering are complete. The platform now applies typed application, AI-agent and MCP-server profiles, agentic policy gates, tenant quotas and PostgreSQL row-level security on top of the existing local Kubernetes delivery path. Harish's Phase 5 explanation review remains open before final report work.
 
 ## Start here
 

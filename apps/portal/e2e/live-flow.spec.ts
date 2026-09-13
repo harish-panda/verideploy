@@ -25,4 +25,16 @@ test('runs promoted, aborted, and blocked releases through the real control plan
   await expect(page.getByText('Critical vulnerabilities: 2')).toBeVisible()
   await expect(page.getByText('Patch or replace affected dependencies and rebuild the artifact.')).toBeVisible()
   await page.screenshot({ path: '../../docs/evidence/screenshots/phase1-blocked-live.png', fullPage: true })
+
+  await page.getByRole('button', { name: 'Prove AI agent release' }).click()
+  await expect(page.getByText('AI agent')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('High-impact approval')).toBeVisible()
+  await expect(page.getByText(/phase5-workload-v1/)).toBeVisible()
+  await page.screenshot({ path: '../../docs/evidence/screenshots/phase5-ai-agent.png', fullPage: true })
+
+  await page.getByRole('button', { name: 'Prove MCP server release' }).click()
+  await expect(page.getByText('MCP server')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('Protocol 2026-07-28', { exact: true })).toBeVisible()
+  await expect(page.getByText('Bound authorization')).toBeVisible()
+  await page.screenshot({ path: '../../docs/evidence/screenshots/phase5-mcp-server.png', fullPage: true })
 })

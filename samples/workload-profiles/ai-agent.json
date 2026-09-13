@@ -1,0 +1,27 @@
+{
+  "project_id": "replace-with-project-id",
+  "name": "Incident Response Agent",
+  "workload_type": "ai_agent",
+  "profile": {
+    "profile_version": "1",
+    "model_provider": "OpenAI-compatible",
+    "model_id": "reasoning-model",
+    "capabilities": ["incident-summary", "runbook-search"],
+    "tools": [
+      {
+        "name": "restart_workload",
+        "purpose": "Restart an unhealthy Kubernetes workload",
+        "access": "execute",
+        "requires_human_approval": true,
+        "scopes": ["deployments:restart"]
+      }
+    ],
+    "network_egress": ["api.openai.example"],
+    "secret_refs": ["secret://agent/model-api-key"],
+    "data_classification": "internal",
+    "memory": "session",
+    "memory_encrypted": false,
+    "memory_retention_days": 1,
+    "telemetry_enabled": true
+  }
+}

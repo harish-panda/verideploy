@@ -8,7 +8,7 @@ The primary personal outcome is that Harish can explain, modify, operate and def
 
 ## Current Stage
 
-**Phase 0 through Phase 4 engineering are complete. Phase 4 learning review is active; Phase 5 is not yet authorized.** Keep new work inside explanation, proof-retention and defect-fix scope until the next phase is explicitly started.
+**Phase 0 through Phase 5 engineering are complete. Phase 5 learning review is active; Phase 6 is not yet authorized.** Keep new work inside explanation, proof-retention and defect-fix scope until the next phase is explicitly started.
 
 ## Read Before Working
 

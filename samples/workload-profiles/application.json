@@ -1,0 +1,15 @@
+{
+  "project_id": "replace-with-project-id",
+  "name": "Checkout API",
+  "workload_type": "application",
+  "profile": {
+    "profile_version": "1",
+    "environment": "staging",
+    "public_access": true,
+    "authentication_required": true,
+    "service_account": "checkout-api",
+    "health_check_path": "/health/ready",
+    "network_egress": ["payments.example"],
+    "secret_refs": ["secret://checkout/payment-token"]
+  }
+}

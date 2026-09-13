@@ -61,6 +61,18 @@ def metrics() -> Response:
             )
             or 0
         )
+        agents = (
+            connection.scalar(
+                text("SELECT COUNT(*) FROM workloads WHERE workload_type = 'ai_agent'")
+            )
+            or 0
+        )
+        mcp_servers = (
+            connection.scalar(
+                text("SELECT COUNT(*) FROM workloads WHERE workload_type = 'mcp_server'")
+            )
+            or 0
+        )
     body = "\n".join(
         [
             "# HELP verideploy_releases_total Release records observed by the control plane.",
@@ -84,6 +96,12 @@ def metrics() -> Response:
             "# HELP verideploy_rollouts_aborted Progressive rollouts aborted by safety checks.",
             "# TYPE verideploy_rollouts_aborted gauge",
             f"verideploy_rollouts_aborted {aborted}",
+            "# HELP verideploy_ai_agents_total Registered AI-agent workload profiles.",
+            "# TYPE verideploy_ai_agents_total gauge",
+            f"verideploy_ai_agents_total {agents}",
+            "# HELP verideploy_mcp_servers_total Registered MCP-server workload profiles.",
+            "# TYPE verideploy_mcp_servers_total gauge",
+            f"verideploy_mcp_servers_total {mcp_servers}",
             "",
         ]
     )

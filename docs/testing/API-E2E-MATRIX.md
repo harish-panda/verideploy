@@ -2,7 +2,7 @@
 
 ## Test Boundary
 
-These tests execute real HTTP requests through FastAPI routing, Pydantic validation, identity dependencies, domain services and a real isolated SQLite database. They cover the Phase 1 control-plane boundary, Phase 2 supply-chain evidence, Phase 3 delivery and Phase 4 progressive decisions. Separate live proof covers Argo Rollouts in kind. They do not prove PostgreSQL RLS, a live Argo CD controller or external scanner availability.
+These tests execute real HTTP requests through FastAPI routing, Pydantic validation, identity dependencies, domain services and a real isolated SQLite database. They cover the Phase 1 control-plane boundary, Phase 2 supply-chain evidence, Phase 3 delivery, Phase 4 progressive decisions and Phase 5 agentic/tenant controls. Separate integration proof covers PostgreSQL RLS and Argo Rollouts in kind. They do not prove a live Argo CD controller or external scanner availability.
 
 ## Covered Cases
 
@@ -43,22 +43,30 @@ These tests execute real HTTP requests through FastAPI routing, Pydantic validat
 | Rollout actions | Pause, resume, abort and rollback | Guarded transition plus operator event |
 | Manual promotion | Developer, creator and separate approver | `403`, separation conflict, then promotion |
 | Rollout isolation | Other tenant reads rollout ID | Non-leaking `404` |
+| Workload profiles | Application, AI-agent and MCP schemas | Normalized typed profile or `422` |
+| Agent authority | Read versus write/execute tools | High-impact operations require approval |
+| Agent memory | Session/persistent, encryption, retention, data class | Unsafe persistent memory blocks release |
+| MCP authorization | OAuth, audience, issuer and token forwarding | Remote weak auth or passthrough blocks release |
+| MCP safety | Consent, task binding and protocol version | Unsafe settings block; legacy protocol warns |
+| Workload isolation | Other tenant lists or guesses workload ID | Empty list or non-leaking `404` |
+| Tenant controls | Viewer/developer/admin and resource quota | Read allowed; update RBAC; excess gets `409` |
+| Retention | Tenant cutoff calculation | Read-only, tenant-scoped candidate counts |
+| PostgreSQL RLS | Non-owner role with transaction tenant | Only matching tenant rows visible |
 
 ## Current Result
 
-- 115 local tests passed; 1 PostgreSQL test skips unless its disposable database is enabled
+- 123 local tests passed; 2 PostgreSQL tests skip unless their disposable database is enabled
 - 96% statement coverage
 - Ruff lint and format checks passed
 - Concurrent retry case also passed five consecutive focused runs
-- PostgreSQL 17 integration passed separately
-- 4 portal component tests passed
+- 2 PostgreSQL 17 integration tests passed separately, including non-owner RLS
+- 5 portal component tests passed
 - 5 Playwright Chrome tests passed, including the live promoted, aborted and blocked flow against kind
 
 Coverage is a signal, not proof of correctness. Assertions, boundary selection, mutation testing and integration environments determine test strength.
 
-## Remaining Hardening After Phase 4
+## Remaining Hardening After Phase 5
 
-- PostgreSQL row-level-security tests in the Phase 5 hardening environment
 - Worker retry and poison-job tests when the Redis dispatcher is introduced
 - Pagination, filtering and rate/size-limit tests when those contracts exist
 - Full Compose smoke test after the portal image is published

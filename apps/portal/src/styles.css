@@ -607,7 +607,10 @@ main#main-content {
 .scenario-actions {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 12px;
+  max-width: 560px;
 }
 
 .button {
@@ -661,6 +664,124 @@ main#main-content {
 .button--warning:hover {
   border-color: var(--warning);
   background: color-mix(in srgb, var(--warning-surface) 82%, var(--warning));
+}
+
+.button--agent,
+.button--mcp {
+  border-color: color-mix(in srgb, var(--blue) 52%, var(--border));
+  background: var(--blue-surface);
+  color: var(--blue);
+}
+
+.button--mcp {
+  border-color: color-mix(in srgb, var(--brand) 52%, var(--border));
+  background: var(--brand-surface);
+  color: var(--brand);
+}
+
+.button--agent:hover,
+.button--mcp:hover {
+  border-color: currentColor;
+  background: var(--surface-hover);
+}
+
+.workload-profile {
+  margin-bottom: 16px;
+  border-color: color-mix(in srgb, var(--brand) 24%, var(--border));
+}
+
+.workload-kind {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px;
+  border: 1px solid color-mix(in srgb, var(--brand) 40%, var(--border));
+  border-radius: 999px;
+  background: var(--brand-surface);
+  color: var(--brand);
+  font-size: 0.76rem;
+  font-weight: 760;
+}
+
+.workload-kind svg {
+  width: 16px;
+}
+
+.profile-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.profile-summary > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+  padding: 13px 14px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface-quiet);
+}
+
+.profile-summary span {
+  color: var(--text-tertiary);
+  font-size: 0.7rem;
+  font-weight: 720;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.profile-summary strong {
+  overflow: hidden;
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guardrail-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guardrail-list li {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--brand-surface) 58%, var(--surface));
+}
+
+.guardrail-list li > svg {
+  width: 17px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--brand);
+}
+
+.guardrail-list span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.guardrail-list strong {
+  font-size: 0.82rem;
+}
+
+.guardrail-list small {
+  color: var(--text-secondary);
+  font-size: 0.73rem;
+  line-height: 1.45;
 }
 
 .button--wide {
@@ -1731,6 +1852,8 @@ main#main-content {
 
   .scenario-actions {
     width: 100%;
+    max-width: none;
+    justify-content: stretch;
   }
 
   .scenario-actions .button {
@@ -1774,7 +1897,9 @@ main#main-content {
   .metrics,
   .evidence-grid,
   .delivery-grid,
-  .rollout-facts {
+  .rollout-facts,
+  .profile-summary,
+  .guardrail-list {
     grid-template-columns: 1fr;
   }
 

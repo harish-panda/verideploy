@@ -18,7 +18,7 @@ def test_safe_release_is_approved_with_explainable_rules(client, headers, releas
     detail = client.get(f"/api/v1/releases/{release['id']}", headers=headers).json()
     assert detail["state"] == "approved"
     assert len(detail["evidence"]) == 5
-    assert detail["decisions"][0]["policy_version"] == "phase2-v1"
+    assert detail["decisions"][0]["policy_version"] == "phase5-workload-v1"
 
 
 def test_critical_vulnerability_blocks_release(client, headers, release):

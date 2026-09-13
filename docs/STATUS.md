@@ -1,8 +1,8 @@
 # Project Status
 
 **Last updated:** 2026-09-13
-**Current phase:** Phase 4 engineering complete; learning review pending
-**Coding status:** Phase 4 feature freeze
+**Current phase:** Phase 5 engineering complete; learning review pending
+**Coding status:** Phase 5 feature freeze
 **Development mode:** Learner-led pairing; Codex acts as senior engineer, teacher and reviewer
 **Repository:** `main`, connected to `origin`
 
@@ -14,7 +14,7 @@
 - Purpose, abstract, objectives, MVP, and demonstration defined.
 - Roadmap and university timeline established.
 - Requirements, scope, data model, lifecycle, threat model, API and portal contracts completed.
-- Seventeen architecture decisions accepted.
+- Eighteen architecture decisions accepted.
 - Resource, testing, evidence, risk and report plans completed.
 - Five version-controlled diagrams completed.
 
@@ -101,7 +101,31 @@
 
 - Harish completes L-17 through L-19 in `docs/learning/LEARNING-LOG.md`
 - Record the strategy comparison and rollback narration for the final report
-- Phase 5 starts only when explicitly authorized: agentic workload profiles and tenant hardening
+- Phase 5 engineering is complete; this review remains a learner-owned documentation gate
+
+## Phase 5 Completed
+
+- Strict, versioned profiles for applications, AI agents and MCP servers
+- Declared capabilities, tools, access modes, scopes, endpoints, secret references and memory
+- Workload-specific `phase5-workload-v1` rules with named remediation
+- High-impact human approval, bounded agent memory and required agentic telemetry
+- MCP 2026-07-28, HTTPS, OAuth audience/issuer validation, no token passthrough, consent and task binding
+- Tenant-scoped workload list/detail APIs and workload context in release detail
+- Tenant-admin quotas for projects, workloads and releases with explainable `409` failures
+- Read-only retention preview so evidence is never silently destroyed
+- PostgreSQL RLS policies on every tenant-owned table and a passing non-owner role isolation test
+- Three API-compatible workload profile samples
+- Portal profile panel plus application, agent and MCP demonstration paths
+- Full local gate: 123 passed, 2 optional PostgreSQL tests skipped, 96% coverage
+- Disposable PostgreSQL gate: 2 passed, including migration parity and RLS isolation
+- Portal gate: lint, 5 component tests and production build passed
+- Live Chrome gate: 5 tests passed with retained AI-agent and MCP screenshots
+
+## Remaining Phase 5 Sign-Off
+
+- Harish completes L-20 through L-22 in `docs/learning/LEARNING-LOG.md`
+- Record one safe agent release and one blocked MCP misconfiguration explanation
+- Phase 6 starts only when explicitly authorized: final proof, report and viva readiness
 
 ## Remaining Phase 2 Sign-Off
 
@@ -112,7 +136,7 @@
 ## Remaining Phase 1 Sign-Off
 
 - Harish completes the Phase 1 explanation review in `docs/learning/PHASE-1-REVIEW.md`
-- PostgreSQL row-level security remains Phase 5 hardening; Phase 1 proves application tenant scoping and PostgreSQL compatibility
+- PostgreSQL row-level security is implemented and proved in Phase 5; Phase 1 application scoping remains the primary API boundary
 
 ## Blockers
 
@@ -120,8 +144,8 @@
 
 ## Next Authorized Work
 
-Do not add Phase 5 features. Rehearse the Phase 4 strategy, SLO, approval and rollback
-explanation; retain one promoted and one aborted rollout proof set.
+Do not add Phase 6 features. Rehearse the Phase 5 profile, policy and tenant-isolation
+explanation; retain one agent and one MCP proof set.
 
 ## Phase 0 Result
 

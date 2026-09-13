@@ -1,6 +1,7 @@
 import {
   Activity,
   ArrowRight,
+  Bot,
   BookOpenCheck,
   Boxes,
   ChevronRight,
@@ -16,6 +17,7 @@ import {
   Rocket,
   ShieldCheck,
   ShieldX,
+  ServerCog,
   Sun,
   X,
 } from 'lucide-react'
@@ -26,6 +28,7 @@ import { DecisionPanel } from './components/DecisionPanel'
 import { DeliveryPanel } from './components/DeliveryPanel'
 import { EvidenceGrid } from './components/EvidenceGrid'
 import { StatusBadge } from './components/StatusBadge'
+import { WorkloadProfilePanel } from './components/WorkloadProfilePanel'
 import type { AuditEvent, Release, ReleaseDetail, TenantContext } from './types'
 
 const STORAGE_KEY = 'verideploy.tenant-context'
@@ -60,7 +63,7 @@ function App() {
   const [selected, setSelected] = useState<ReleaseDetail | null>(null)
   const [audit, setAudit] = useState<AuditEvent[]>([])
   const [loading, setLoading] = useState(false)
-  const [scenario, setScenario] = useState<'safe' | 'blocked' | 'unhealthy' | null>(null)
+  const [scenario, setScenario] = useState<'safe' | 'blocked' | 'unhealthy' | 'agent' | 'mcp' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [theme, setTheme] = useState<'dark' | 'light'>(loadTheme)
   const [mobileNav, setMobileNav] = useState(false)
@@ -105,7 +108,7 @@ function App() {
     [releases],
   )
 
-  async function launch(kind: 'safe' | 'blocked' | 'unhealthy') {
+  async function launch(kind: 'safe' | 'blocked' | 'unhealthy' | 'agent' | 'mcp') {
     if (!context) return
     setScenario(kind)
     setError(null)
@@ -200,9 +203,16 @@ function App() {
               <button className="button button--danger" disabled={scenario !== null} onClick={() => void launch('blocked')}>
                 {scenario === 'blocked' ? <LoaderCircle className="spin" /> : <ShieldCheck />} Prove blocked release
               </button>
+              <button className="button button--agent" disabled={scenario !== null} onClick={() => void launch('agent')}>
+                {scenario === 'agent' ? <LoaderCircle className="spin" /> : <Bot />} Prove AI agent release
+              </button>
+              <button className="button button--mcp" disabled={scenario !== null} onClick={() => void launch('mcp')}>
+                {scenario === 'mcp' ? <LoaderCircle className="spin" /> : <ServerCog />} Prove MCP server release
+              </button>
             </div>
           </section>
           {selected && <ReleaseFlow release={selected} />}
+          {selected && <WorkloadProfilePanel workload={selected.workload} />}
           {selected && <DeliveryPanel deployment={selected.deployments.at(0)} rollout={selected.rollouts.at(0)} />}
           <section className="workspace-grid">
             <section className="panel releases-panel" id="releases" aria-labelledby="releases-title">

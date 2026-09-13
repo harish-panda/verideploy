@@ -2,16 +2,17 @@
 
 ## Ownership Hierarchy
 
-`Tenant → Project → Workload → Release → Artifact/Evidence/Decision/Deployment → ProgressiveRollout`
+`Tenant → TenantControls / Project → Workload → Release → Evidence/Decision/Deployment → ProgressiveRollout`
 
 ## Entities
 
 - **tenant:** id, slug, name, status, created_at.
+- **tenant_controls:** tenant_id, project/workload/release quotas, evidence/audit retention windows, updated_by and updated_at.
 - **user:** id, external_subject, display_name, email, status.
 - **membership:** tenant_id, user_id, role, status; unique per tenant/user.
 - **project:** id, tenant_id, slug, repository, owner; unique tenant/slug.
 - **environment:** id, tenant_id, name, classification, deployment_target.
-- **workload:** id, tenant_id, project_id, type, name, profile_version, capability_manifest.
+- **workload:** id, tenant_id, project_id, type, name and a versioned type-specific profile. Agentic profiles declare tools, access, scopes, endpoints, secret references, memory, consent and authorization controls.
 - **release:** id, tenant_id, workload_id, commit_sha, artifact_digest, state, created_by, correlation_id.
 - **artifact:** id, tenant_id, release_id, type, digest, registry_ref.
 - **evidence:** id, tenant_id, release_id, kind, source, schema_version, content_hash, object_ref, observed_at, expires_at, status.
@@ -28,8 +29,8 @@
 
 ## Isolation Rules
 
-Tenant ID is copied onto every tenant-owned row, validated against parent relationships, included in unique indexes and queries, and encoded in object-storage/GitOps paths. Service authorization is primary; PostgreSQL RLS is defense in depth. Platform-global policies are read-only to tenants. Audit export and cache keys are tenant-bound. Tests must attempt ID guessing, filter omission, cross-tenant joins, object-path traversal and conflicting webhook identity.
+Tenant ID is copied onto every tenant-owned row, validated against parent relationships, included in unique indexes and queries, and encoded in object-storage/GitOps paths. Service authorization is primary. PostgreSQL RLS policies additionally compare each row to transaction setting `verideploy.tenant_id` for non-owner application roles. Platform-global policies are read-only to tenants. Audit export and cache keys are tenant-bound.
 
 ## Retention
 
-Metadata remains for the project; raw local evidence is retained through reviews and then governed by configurable retention. Hashes and decision summaries remain after raw evidence expiry. Secrets are redacted before storage/display.
+Metadata and local evidence remain through project reviews. Tenant controls define retention windows and a read-only preview reports eligible rows. Automated deletion is deliberately deferred so the semester system cannot silently remove decision proof. Secrets are redacted before storage/display.

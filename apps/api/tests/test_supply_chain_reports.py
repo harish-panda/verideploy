@@ -205,7 +205,7 @@ def test_phase2_policy_approves_complete_artifact_bound_evidence(client, headers
     assert len(evidence) == 5
     assert all(item["integrity_verified"] for item in evidence)
     assert decision["outcome"] == "approved"
-    assert decision["policy_version"] == "phase2-v1"
+    assert decision["policy_version"] == "phase5-workload-v1"
     assert all(rule["outcome"] == "pass" for rule in decision["rule_results"])
 
 
@@ -246,7 +246,7 @@ def test_evidence_bundle_requires_current_decision_and_is_deterministic(client, 
     assert bundle["bundle_version"] == "1"
     assert bundle["release"]["artifact_digest"] == release["artifact_digest"]
     assert len(bundle["evidence"]) == 5
-    assert bundle["decision"]["policy_version"] == "phase2-v1"
+    assert bundle["decision"]["policy_version"] == "phase5-workload-v1"
     assert len(bundle["bundle_hash"]) == 64
 
 

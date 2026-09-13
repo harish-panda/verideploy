@@ -1,0 +1,29 @@
+{
+  "project_id": "replace-with-project-id",
+  "name": "Runbook Search MCP",
+  "workload_type": "mcp_server",
+  "profile": {
+    "profile_version": "1",
+    "protocol_version": "2026-07-28",
+    "transport": "streamable_http",
+    "endpoint": "https://mcp.verideploy.test/mcp",
+    "tools": [
+      {
+        "name": "search_runbooks",
+        "purpose": "Search approved operational runbooks",
+        "access": "read",
+        "requires_human_approval": false,
+        "scopes": ["runbooks:read"]
+      }
+    ],
+    "resource_scopes": ["runbooks:read"],
+    "secret_refs": ["secret://mcp/oauth-client"],
+    "auth_method": "oauth2",
+    "audience_validation": true,
+    "issuer_validation": true,
+    "token_passthrough": false,
+    "user_consent_required": true,
+    "task_context_binding": true,
+    "telemetry_enabled": true
+  }
+}

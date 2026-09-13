@@ -48,8 +48,14 @@ def upgrade() -> None:
         sa.Column("expected_value", sa.String(500), nullable=False),
         sa.Column("checked_at", sa.DateTime(timezone=True), nullable=False),
     )
-    op.create_index("ix_deployment_verifications_tenant_id", "deployment_verifications", ["tenant_id"])
-    op.create_index("ix_deployment_verifications_deployment_id", "deployment_verifications", ["deployment_id"])
+    op.create_index(
+        "ix_deployment_verifications_tenant_id", "deployment_verifications", ["tenant_id"]
+    )
+    op.create_index(
+        "ix_deployment_verifications_deployment_id",
+        "deployment_verifications",
+        ["deployment_id"],
+    )
     op.create_index(
         "ix_deployment_verification_tenant_checked",
         "deployment_verifications",

@@ -16,9 +16,7 @@ def upgrade() -> None:
         "progressive_rollouts",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column("tenant_id", sa.String(36), sa.ForeignKey("tenants.id"), nullable=False),
-        sa.Column(
-            "deployment_id", sa.String(36), sa.ForeignKey("deployments.id"), nullable=False
-        ),
+        sa.Column("deployment_id", sa.String(36), sa.ForeignKey("deployments.id"), nullable=False),
         sa.Column("strategy", sa.String(30), nullable=False),
         sa.Column("state", sa.String(30), nullable=False),
         sa.Column("current_step", sa.String(40), nullable=False),

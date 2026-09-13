@@ -32,6 +32,19 @@ class Tenant(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class TenantControls(Base):
+    __tablename__ = "tenant_controls"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), unique=True, index=True)
+    max_projects: Mapped[int] = mapped_column(Integer, default=25)
+    max_workloads_per_project: Mapped[int] = mapped_column(Integer, default=25)
+    max_releases_per_workload: Mapped[int] = mapped_column(Integer, default=100)
+    evidence_retention_days: Mapped[int] = mapped_column(Integer, default=90)
+    audit_retention_days: Mapped[int] = mapped_column(Integer, default=365)
+    updated_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Project(Base):
     __tablename__ = "projects"
     __table_args__ = (UniqueConstraint("tenant_id", "slug"),)
@@ -96,7 +109,7 @@ class Decision(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
     release_id: Mapped[str] = mapped_column(ForeignKey("releases.id"), index=True)
-    policy_version: Mapped[str] = mapped_column(String(30), default="phase2-v1")
+    policy_version: Mapped[str] = mapped_column(String(30), default="phase5-workload-v1")
     evidence_revision: Mapped[int] = mapped_column(Integer)
     outcome: Mapped[str] = mapped_column(String(20))
     summary: Mapped[str] = mapped_column(String(500))

@@ -145,3 +145,29 @@ This is a living record. A concept is marked complete only after Harish implemen
 - **Purpose:** Learn that rollout strategies temporarily run stable and candidate ReplicaSets, so namespace quota must include surge capacity without removing container limits.
 - **Observed failure:** Four bounded demo pods consumed the Phase 3 1 GiB memory limit and blocked the API surge pod. The Phase 4 profile raises the namespace ceiling to 2 GiB and 12 pods while keeping per-container limits unchanged.
 - **Practice:** Inspect `kubectl describe resourcequota`, calculate steady-state and surge limits, and explain why increasing only the quota is safer than removing workload limits.
+
+## Phase 5
+
+### L-20 Typed Agentic Workload Profiles
+
+- **Status:** In progress - schemas, samples, portal and validation tests exist
+- **Purpose:** Understand why container evidence cannot describe an agent's tool authority, memory or MCP authorization boundary.
+- **Files:** `domain/workload_profiles.py`, `samples/workload-profiles/`, `WorkloadProfilePanel.tsx`
+- **Practice:** Compare the three sample profiles, remove one required MCP field, observe `422`, then explain shape validation versus policy evaluation.
+
+### L-21 Agent and MCP Release Policy
+
+- **Status:** In progress - safe and unsafe policy cases pass
+- **Purpose:** Trace declared tools, high-impact approval, memory, telemetry, OAuth audience/issuer, token passthrough, consent and task binding into named decision rules.
+- **Files:** `domain/policy.py`, `test_agentic_tenancy.py`, `docs/operations/AGENTIC-WORKLOADS.md`
+- **Practice:** Run one safe agent and one unsafe MCP release, identify every failed rule ID and explain why both still use the ordinary supply-chain lifecycle.
+
+### L-22 Tenant Defense in Depth
+
+- **Status:** In progress - quota, RBAC, isolation, retention preview and PostgreSQL RLS tests pass
+- **Purpose:** Separate tenant identity, application filtering, resource limits and database-enforced row visibility.
+- **Files:** `0008_agentic_tenant_hardening.py`, `test_postgres_integration.py`, `test_agentic_tenancy.py`
+- **Observed safety decision:** Destructive retention and broad profile replacement were rejected. Phase 5 preserves evidence and existing configuration.
+- **Observed migration recovery:** The Compose database predated Alembic. It was dumped to `.local/backups/compose-pre-phase5-20260913.dump`, verified against migration `0001`, stamped at that exact baseline, upgraded to `0008` and checked directly before the API proof continued.
+- **Observed routing issue:** A host Uvicorn listener and Docker both exposed port 8000. The PostgreSQL browser proof pinned the portal proxy to Docker on `[::1]:8000` and then confirmed agent/MCP rows in PostgreSQL.
+- **Practice:** Set a one-project quota, reproduce `409`, run the PostgreSQL RLS test and explain why the table owner must not be the production app role.

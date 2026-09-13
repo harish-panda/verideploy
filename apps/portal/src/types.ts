@@ -48,10 +48,21 @@ export interface Decision {
 }
 
 export interface ReleaseDetail extends Release {
+  workload: Workload
   evidence: Evidence[]
   decisions: Decision[]
   deployments: Deployment[]
   rollouts: ProgressiveRollout[]
+}
+
+export interface Workload {
+  id: string
+  tenant_id: string
+  project_id: string
+  name: string
+  workload_type: 'application' | 'ai_agent' | 'mcp_server'
+  profile: Record<string, unknown>
+  created_at: string
 }
 
 export interface DeploymentVerification {

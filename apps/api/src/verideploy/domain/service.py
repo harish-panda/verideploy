@@ -2,10 +2,11 @@ import json
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import timedelta
 from hashlib import sha256
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from verideploy.api.dependencies import RequestIdentity
@@ -32,10 +33,11 @@ from verideploy.domain.models import (
     RolloutEvent,
     RuleResult,
     Tenant,
+    TenantControls,
     Workload,
     now,
 )
-from verideploy.domain.policy import POLICY_VERSION, evaluate
+from verideploy.domain.policy import evaluate, policy_version
 from verideploy.schemas import (
     DeploymentCreate,
     DeploymentVerificationCreate,
@@ -49,6 +51,7 @@ from verideploy.schemas import (
     SBOMReportCreate,
     SecretReportCreate,
     SignatureReportCreate,
+    TenantControlsUpdate,
     TenantCreate,
     VulnerabilityReportCreate,
     WorkloadCreate,
@@ -106,19 +109,78 @@ def create_tenant(session: Session, data: TenantCreate) -> Tenant:
         message=f"A tenant with slug '{data.slug}' already exists.",
     ):
         session.flush()
+        session.add(TenantControls(tenant_id=tenant.id))
     session.refresh(tenant)
     return tenant
 
 
+def bind_tenant_context(session: Session, identity: RequestIdentity) -> None:
+    """Bind PostgreSQL RLS to this transaction before tenant-owned queries."""
+    if session.get_bind().dialect.name == "postgresql":
+        session.execute(
+            text("SELECT set_config('verideploy.tenant_id', :tenant_id, true)"),
+            {"tenant_id": identity.tenant_id},
+        )
+
+
 def assert_tenant(session: Session, identity: RequestIdentity) -> Tenant:
+    bind_tenant_context(session, identity)
     tenant = session.get(Tenant, identity.tenant_id)
     if tenant is None:
         raise not_found("Tenant")
     return tenant
 
 
+def get_tenant_controls(session: Session, identity: RequestIdentity) -> TenantControls:
+    assert_tenant(session, identity)
+    controls = session.scalar(
+        select(TenantControls).where(TenantControls.tenant_id == identity.tenant_id)
+    )
+    if controls is None:
+        raise not_found("Tenant controls")
+    return controls
+
+
+def update_tenant_controls(
+    session: Session,
+    identity: RequestIdentity,
+    data: TenantControlsUpdate,
+) -> TenantControls:
+    controls = get_tenant_controls(session, identity)
+    for field, value in data.model_dump(exclude_none=True).items():
+        setattr(controls, field, value)
+    controls.updated_by = identity.actor_id
+    controls.updated_at = now()
+    audit(
+        session,
+        identity,
+        "tenant_controls.updated",
+        controls,
+        data.model_dump(exclude_none=True),
+    )
+    session.commit()
+    session.refresh(controls)
+    return controls
+
+
+def _assert_quota(current: int, limit: int, resource: str) -> None:
+    if current >= limit:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": f"{resource}_quota_exceeded",
+                "message": f"Tenant {resource} quota of {limit} has been reached.",
+            },
+        )
+
+
 def create_project(session: Session, identity: RequestIdentity, data: ProjectCreate) -> Project:
     assert_tenant(session, identity)
+    controls = get_tenant_controls(session, identity)
+    project_count = session.scalar(
+        select(func.count()).select_from(Project).where(Project.tenant_id == identity.tenant_id)
+    )
+    _assert_quota(int(project_count or 0), controls.max_projects, "project")
     project = Project(tenant_id=identity.tenant_id, **data.model_dump())
     session.add(project)
     with translate_conflict(
@@ -133,6 +195,7 @@ def create_project(session: Session, identity: RequestIdentity, data: ProjectCre
 
 
 def create_workload(session: Session, identity: RequestIdentity, data: WorkloadCreate) -> Workload:
+    bind_tenant_context(session, identity)
     project = session.scalar(
         select(Project).where(
             Project.id == data.project_id, Project.tenant_id == identity.tenant_id
@@ -140,6 +203,16 @@ def create_workload(session: Session, identity: RequestIdentity, data: WorkloadC
     )
     if project is None:
         raise not_found("Project")
+    controls = get_tenant_controls(session, identity)
+    workload_count = session.scalar(
+        select(func.count())
+        .select_from(Workload)
+        .where(
+            Workload.tenant_id == identity.tenant_id,
+            Workload.project_id == data.project_id,
+        )
+    )
+    _assert_quota(int(workload_count or 0), controls.max_workloads_per_project, "workload")
     workload = Workload(
         tenant_id=identity.tenant_id,
         project_id=data.project_id,
@@ -157,6 +230,30 @@ def create_workload(session: Session, identity: RequestIdentity, data: WorkloadC
         audit(session, identity, "workload.created", workload)
     session.refresh(workload)
     return workload
+
+
+def get_workload(session: Session, identity: RequestIdentity, workload_id: str) -> Workload:
+    bind_tenant_context(session, identity)
+    workload = session.scalar(
+        select(Workload).where(
+            Workload.id == workload_id,
+            Workload.tenant_id == identity.tenant_id,
+        )
+    )
+    if workload is None:
+        raise not_found("Workload")
+    return workload
+
+
+def list_workloads(session: Session, identity: RequestIdentity) -> list[Workload]:
+    assert_tenant(session, identity)
+    return list(
+        session.scalars(
+            select(Workload)
+            .where(Workload.tenant_id == identity.tenant_id)
+            .order_by(Workload.created_at.desc())
+        )
+    )
 
 
 def release_request_hash(data: ReleaseCreate) -> str:
@@ -211,6 +308,7 @@ def create_release(
     data: ReleaseCreate,
     idempotency_key: str,
 ) -> tuple[Release, bool]:
+    bind_tenant_context(session, identity)
     request_hash = release_request_hash(data)
     replay = replayed_release(session, identity, idempotency_key, request_hash)
     if replay is not None:
@@ -222,6 +320,16 @@ def create_release(
     )
     if workload is None:
         raise not_found("Workload")
+    controls = get_tenant_controls(session, identity)
+    release_count = session.scalar(
+        select(func.count())
+        .select_from(Release)
+        .where(
+            Release.tenant_id == identity.tenant_id,
+            Release.workload_id == data.workload_id,
+        )
+    )
+    _assert_quota(int(release_count or 0), controls.max_releases_per_workload, "release")
     release = Release(
         tenant_id=identity.tenant_id,
         workload_id=data.workload_id,
@@ -263,6 +371,7 @@ def create_release(
 
 
 def get_release(session: Session, identity: RequestIdentity, release_id: str) -> Release:
+    bind_tenant_context(session, identity)
     release = session.scalar(
         select(Release).where(Release.id == release_id, Release.tenant_id == identity.tenant_id)
     )
@@ -280,6 +389,35 @@ def list_releases(session: Session, identity: RequestIdentity) -> list[Release]:
             .order_by(Release.created_at.desc())
         )
     )
+
+
+def preview_retention(session: Session, identity: RequestIdentity) -> dict:
+    controls = get_tenant_controls(session, identity)
+    current = now()
+    evidence_cutoff = current - timedelta(days=controls.evidence_retention_days)
+    audit_cutoff = current - timedelta(days=controls.audit_retention_days)
+    evidence = list(
+        session.scalars(
+            select(Evidence).where(
+                Evidence.tenant_id == identity.tenant_id,
+                Evidence.observed_at < evidence_cutoff,
+            )
+        )
+    )
+    events = list(
+        session.scalars(
+            select(AuditEvent).where(
+                AuditEvent.tenant_id == identity.tenant_id,
+                AuditEvent.occurred_at < audit_cutoff,
+            )
+        )
+    )
+    return {
+        "evidence_candidates": len(evidence),
+        "audit_candidates": len(events),
+        "evidence_cutoff": evidence_cutoff,
+        "audit_cutoff": audit_cutoff,
+    }
 
 
 def enqueue_evaluation(
@@ -303,6 +441,7 @@ def enqueue_evaluation(
 
 
 def get_background_job(session: Session, identity: RequestIdentity, job_id: str) -> BackgroundJob:
+    bind_tenant_context(session, identity)
     job = session.scalar(
         select(BackgroundJob).where(
             BackgroundJob.id == job_id,
@@ -764,6 +903,7 @@ def create_deployment(
 
 
 def get_deployment(session: Session, identity: RequestIdentity, deployment_id: str) -> Deployment:
+    bind_tenant_context(session, identity)
     deployment = session.scalar(
         select(Deployment).where(
             Deployment.id == deployment_id,
@@ -905,6 +1045,7 @@ def _record_rollout_event(
 def get_progressive_rollout(
     session: Session, identity: RequestIdentity, rollout_id: str
 ) -> ProgressiveRollout:
+    bind_tenant_context(session, identity)
     rollout = session.scalar(
         select(ProgressiveRollout).where(
             ProgressiveRollout.id == rollout_id,
@@ -1282,7 +1423,8 @@ def evaluate_release(session: Session, identity: RequestIdentity, release_id: st
             )
         )
     )
-    outcome, evaluated_rules = evaluate(evidence, release.artifact_digest)
+    workload = get_workload(session, identity, release.workload_id)
+    outcome, evaluated_rules = evaluate(evidence, release.artifact_digest, workload)
     summary = {
         "approved": "All mandatory release-safety gates passed.",
         "warning": "Mandatory gates passed, but reviewable warnings remain.",
@@ -1292,7 +1434,7 @@ def evaluate_release(session: Session, identity: RequestIdentity, release_id: st
         tenant_id=identity.tenant_id,
         release_id=release.id,
         evidence_revision=release.evidence_revision,
-        policy_version=POLICY_VERSION,
+        policy_version=policy_version(workload),
         outcome=outcome.value,
         summary=summary,
     )

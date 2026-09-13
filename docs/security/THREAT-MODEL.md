@@ -6,13 +6,13 @@ Assets: identities, tenant data, source/artifact identity, evidence, policies, a
 
 ## Threat Register
 
-- **T01 Cross-tenant access:** guessed IDs or missing filters. Control: tenant context, service checks, RLS, scoped paths and negative tests.
+- **T01 Cross-tenant access:** guessed IDs or missing filters. Control: tenant context, parent checks, per-query scoping, PostgreSQL RLS for non-owner roles, quotas and negative tests.
 - **T02 Forged evidence:** fabricated report or identity. Control: trusted issuer/repository binding, schema validation, hashes and provenance.
 - **T03 Digest substitution:** scanned artifact differs from deployed artifact. Control: immutable digest throughout evidence, decision, GitOps and runtime verification.
 - **T04 CI compromise:** workflow changes weaken checks. Control: protected workflows/branches, least privilege, OIDC and provenance policy.
 - **T05 Secret disclosure:** repository, logs or evidence leaks credentials. Control: Gitleaks, redaction, references, masked logs and short-lived credentials.
 - **T06 Privilege escalation:** user/service account exceeds role. Control: deny-by-default RBAC, separation of duties and least-privilege Kubernetes accounts.
-- **T07 Agent/MCP overreach:** excessive tools, endpoints or data access. Control: declared capability manifest, allowlists, egress policy and workload-specific gates.
+- **T07 Agent/MCP overreach:** excessive tools, unsafe memory, token passthrough, missing consent or unbound tasks. Control: typed capability manifests, tool/scopes, high-impact approval, HTTPS/OAuth checks, issuer/audience binding, memory limits, consent, task binding and workload-specific gates.
 - **T08 Policy bypass:** stale policy or direct deployment. Control: policy snapshot, signed decision, protected GitOps path and Kyverno admission defense.
 - **T09 Approval abuse:** self-approval or replay. Control: distinct approver, expiry, nonce/version and audit.
 - **T10 Replay/duplicate callback:** old evidence changes current release. Control: idempotency, release/digest binding, timestamp and freshness.
@@ -24,4 +24,3 @@ Assets: identities, tenant data, source/artifact identity, evidence, policies, a
 ## Security Verification
 
 Each threat maps to a repeatable negative test and evidence ID. The demo is isolated and uses intentionally vulnerable fixtures only; no real secrets or unauthorized targets.
-
