@@ -1,3 +1,5 @@
+import json
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from hashlib import sha256
@@ -7,12 +9,19 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from verideploy.api.dependencies import RequestIdentity
-from verideploy.domain.enums import ReleaseState
+from verideploy.domain.enums import (
+    DeploymentHealthStatus,
+    DeploymentState,
+    DeploymentSyncStatus,
+    ReleaseState,
+)
 from verideploy.domain.lifecycle import transition
 from verideploy.domain.models import (
     AuditEvent,
     BackgroundJob,
     Decision,
+    Deployment,
+    DeploymentVerification,
     Evidence,
     IdempotencyRecord,
     Project,
@@ -20,9 +29,12 @@ from verideploy.domain.models import (
     RuleResult,
     Tenant,
     Workload,
+    now,
 )
 from verideploy.domain.policy import POLICY_VERSION, evaluate
 from verideploy.schemas import (
+    DeploymentCreate,
+    DeploymentVerificationCreate,
     EvidenceCreate,
     ProjectCreate,
     ProvenanceReportCreate,
@@ -548,6 +560,284 @@ def add_provenance_report(
         )
     )
     return _persist_normalized(session, identity, release, normalized)
+
+
+def _deployment_slug(value: str) -> str:
+    slug = re.sub(r"[^a-z0-9-]+", "-", value.casefold()).strip("-")
+    return slug[:40] or "workload"
+
+
+def _desired_manifest(
+    *,
+    workload: Workload,
+    release: Release,
+    namespace: str,
+    replicas: int,
+) -> dict:
+    name = _deployment_slug(workload.name)
+    labels = {"app.kubernetes.io/name": name, "app.kubernetes.io/managed-by": "verideploy"}
+    return {
+        "apiVersion": "apps/v1",
+        "kind": "Deployment",
+        "metadata": {"name": name, "namespace": namespace, "labels": labels},
+        "spec": {
+            "replicas": replicas,
+            "strategy": {
+                "type": "RollingUpdate",
+                "rollingUpdate": {"maxUnavailable": 0, "maxSurge": 1},
+            },
+            "selector": {"matchLabels": {"app.kubernetes.io/name": name}},
+            "template": {
+                "metadata": {"labels": labels},
+                "spec": {
+                    "containers": [
+                        {
+                            "name": name,
+                            "image": f"verideploy-api@{release.artifact_digest}",
+                            "ports": [{"name": "http", "containerPort": 8000}],
+                            "resources": {
+                                "requests": {"cpu": "50m", "memory": "96Mi"},
+                                "limits": {"cpu": "250m", "memory": "256Mi"},
+                            },
+                            "readinessProbe": {
+                                "httpGet": {"path": "/health/ready", "port": "http"}
+                            },
+                            "livenessProbe": {"httpGet": {"path": "/health/live", "port": "http"}},
+                        }
+                    ]
+                },
+            },
+        },
+    }
+
+
+def _deployment_detail_hash(manifest: dict, release: Release, environment: str) -> str:
+    canonical = json.dumps(
+        {
+            "artifact_digest": release.artifact_digest,
+            "environment": environment,
+            "manifest": manifest,
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode()
+    return sha256(canonical).hexdigest()
+
+
+def _current_approved_decision(
+    session: Session, identity: RequestIdentity, release: Release
+) -> Decision:
+    decision = session.scalar(
+        select(Decision)
+        .where(
+            Decision.release_id == release.id,
+            Decision.tenant_id == identity.tenant_id,
+            Decision.evidence_revision == release.evidence_revision,
+        )
+        .order_by(Decision.decided_at.desc())
+    )
+    if (
+        decision is None
+        or decision.outcome != "approved"
+        or release.state != ReleaseState.APPROVED.value
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "release_not_approved",
+                "message": "Only a current approved release can enter GitOps delivery.",
+            },
+        )
+    return decision
+
+
+def create_deployment(
+    session: Session,
+    identity: RequestIdentity,
+    release_id: str,
+    data: DeploymentCreate,
+) -> Deployment:
+    release = get_release(session, identity, release_id)
+    _current_approved_decision(session, identity, release)
+    existing = session.scalar(
+        select(Deployment).where(
+            Deployment.release_id == release.id,
+            Deployment.tenant_id == identity.tenant_id,
+            Deployment.environment == data.environment,
+        )
+    )
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "deployment_already_exists",
+                "message": "This release already has a deployment for the requested environment.",
+            },
+        )
+    workload = session.scalar(
+        select(Workload).where(
+            Workload.id == release.workload_id,
+            Workload.tenant_id == identity.tenant_id,
+        )
+    )
+    if workload is None:
+        raise not_found("Workload")
+    tenant = assert_tenant(session, identity)
+    namespace = data.namespace or f"vd-{tenant.slug}"[:63]
+    manifest = _desired_manifest(
+        workload=workload,
+        release=release,
+        namespace=namespace,
+        replicas=data.replicas,
+    )
+    deployment = Deployment(
+        tenant_id=identity.tenant_id,
+        release_id=release.id,
+        environment=data.environment,
+        namespace=namespace,
+        strategy=data.strategy,
+        state=DeploymentState.PENDING.value,
+        sync_status=DeploymentSyncStatus.PENDING.value,
+        health_status=DeploymentHealthStatus.UNKNOWN.value,
+        gitops_revision=_deployment_detail_hash(manifest, release, data.environment),
+        desired_digest=release.artifact_digest,
+        replicas_desired=data.replicas,
+        replicas_ready=0,
+        desired_manifest=manifest,
+    )
+    session.add(deployment)
+    session.flush()
+    audit(
+        session,
+        identity,
+        "deployment.requested",
+        deployment,
+        {
+            "release_id": release.id,
+            "environment": data.environment,
+            "gitops_revision": deployment.gitops_revision,
+            "desired_digest": deployment.desired_digest,
+        },
+    )
+    session.commit()
+    session.refresh(deployment)
+    return deployment
+
+
+def get_deployment(session: Session, identity: RequestIdentity, deployment_id: str) -> Deployment:
+    deployment = session.scalar(
+        select(Deployment).where(
+            Deployment.id == deployment_id,
+            Deployment.tenant_id == identity.tenant_id,
+        )
+    )
+    if deployment is None:
+        raise not_found("Deployment")
+    return deployment
+
+
+def sync_deployment(session: Session, identity: RequestIdentity, deployment_id: str) -> Deployment:
+    deployment = get_deployment(session, identity, deployment_id)
+    release = get_release(session, identity, deployment.release_id)
+    _current_approved_decision(session, identity, release)
+    deployment.state = DeploymentState.VERIFYING.value
+    deployment.sync_status = DeploymentSyncStatus.SYNCED.value
+    deployment.last_sync_at = now()
+    audit(
+        session,
+        identity,
+        "deployment.synced",
+        deployment,
+        {
+            "gitops_revision": deployment.gitops_revision,
+            "desired_digest": deployment.desired_digest,
+        },
+    )
+    session.commit()
+    session.refresh(deployment)
+    return deployment
+
+
+def verify_deployment(
+    session: Session,
+    identity: RequestIdentity,
+    deployment_id: str,
+    data: DeploymentVerificationCreate,
+) -> Deployment:
+    deployment = get_deployment(session, identity, deployment_id)
+    if deployment.sync_status != DeploymentSyncStatus.SYNCED.value:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "deployment_not_synced",
+                "message": (
+                    "Synchronize the GitOps revision before submitting runtime verification."
+                ),
+            },
+        )
+    checks = list(data.checks)
+    digest_matches = data.observed_digest == deployment.desired_digest
+    for check in checks:
+        session.add(
+            DeploymentVerification(
+                tenant_id=identity.tenant_id,
+                deployment_id=deployment.id,
+                check_name=check.check_name,
+                status=check.status,
+                observed_value=check.observed_value,
+                expected_value=check.expected_value,
+            )
+        )
+    if not digest_matches:
+        session.add(
+            DeploymentVerification(
+                tenant_id=identity.tenant_id,
+                deployment_id=deployment.id,
+                check_name="image_digest",
+                status="fail",
+                observed_value=data.observed_digest,
+                expected_value=deployment.desired_digest,
+            )
+        )
+    passed = digest_matches and all(check.status == "pass" for check in checks)
+    deployment.observed_digest = data.observed_digest
+    deployment.last_verified_at = now()
+    deployment.replicas_ready = deployment.replicas_desired if passed else 0
+    deployment.health_status = (
+        DeploymentHealthStatus.HEALTHY.value if passed else DeploymentHealthStatus.DEGRADED.value
+    )
+    deployment.state = DeploymentState.HEALTHY.value if passed else DeploymentState.DEGRADED.value
+    audit(
+        session,
+        identity,
+        "deployment.verified",
+        deployment,
+        {
+            "health_status": deployment.health_status,
+            "observed_digest": data.observed_digest,
+            "checks": len(checks),
+        },
+    )
+    session.commit()
+    session.refresh(deployment)
+    return deployment
+
+
+def list_deployment_verifications(
+    session: Session, identity: RequestIdentity, deployment_id: str
+) -> list[DeploymentVerification]:
+    get_deployment(session, identity, deployment_id)
+    return list(
+        session.scalars(
+            select(DeploymentVerification)
+            .where(
+                DeploymentVerification.deployment_id == deployment_id,
+                DeploymentVerification.tenant_id == identity.tenant_id,
+            )
+            .order_by(DeploymentVerification.checked_at.asc())
+        )
+    )
 
 
 def evaluate_release(session: Session, identity: RequestIdentity, release_id: str) -> Decision:

@@ -56,3 +56,25 @@ class JobStatus(StrEnum):
     RUNNING = "running"
     SUCCEEDED = "succeeded"
     FAILED = "failed"
+
+
+class DeploymentState(StrEnum):
+    PENDING = "pending"
+    SYNCING = "syncing"
+    VERIFYING = "verifying"
+    HEALTHY = "healthy"
+    DEGRADED = "degraded"
+    FAILED = "failed"
+
+
+class DeploymentSyncStatus(StrEnum):
+    PENDING = "pending"
+    SYNCED = "synced"
+    OUT_OF_SYNC = "out_of_sync"
+    ERROR = "error"
+
+
+class DeploymentHealthStatus(StrEnum):
+    UNKNOWN = "unknown"
+    HEALTHY = "healthy"
+    DEGRADED = "degraded"

@@ -23,6 +23,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { ApiError, createTenant, getRelease, listAudit, listReleases, runScenario } from './api'
 import { DecisionPanel } from './components/DecisionPanel'
+import { DeliveryPanel } from './components/DeliveryPanel'
 import { EvidenceGrid } from './components/EvidenceGrid'
 import { StatusBadge } from './components/StatusBadge'
 import type { AuditEvent, Release, ReleaseDetail, TenantContext } from './types'
@@ -199,6 +200,7 @@ function App() {
             </div>
           </section>
           {selected && <ReleaseFlow release={selected} />}
+          {selected && <DeliveryPanel deployment={selected.deployments.at(0)} />}
           <section className="workspace-grid">
             <section className="panel releases-panel" id="releases" aria-labelledby="releases-title">
               <div className="panel-heading"><div><p className="eyebrow">Release queue</p><h2 id="releases-title">Recent candidates</h2></div><span className="record-count">{releases.length} records</span></div>

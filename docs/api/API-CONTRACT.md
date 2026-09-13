@@ -2,7 +2,7 @@
 
 Base path: `/api/v1`. JSON APIs use OIDC bearer identity, tenant context derived from authorized membership, correlation IDs, idempotency keys for mutations and RFC 9457-style problem responses.
 
-The resource list below is the target contract. The current Phase 1 implementation accepts validated bearer tokens, with `X-Tenant-ID` and `X-Actor-ID` available only in development mode. It exposes `/projects`, `/workloads`, `/releases`, release evidence/evaluation/detail, and `/audit-events` beneath the base path.
+The resource list below is the target contract. The current implementation accepts validated bearer tokens, with `X-Tenant-ID` and `X-Actor-ID` available only in development mode. It exposes tenant-scoped project, workload, release, evidence, evaluation, decision, deployment and audit resources beneath the base path.
 
 ## Resources
 
@@ -17,11 +17,22 @@ The resource list below is the target contract. The current Phase 1 implementati
 - `POST /.../decisions/{decisionId}/approvals`
 - `POST /.../releases/{releaseId}/deployments`
 - `GET /.../deployments/{deploymentId}`
-- `POST /.../deployments/{deploymentId}/verification-results`
+- `POST /.../deployments/{deploymentId}/sync`
+- `POST /.../deployments/{deploymentId}/verify`
+- `GET /.../deployments/{deploymentId}/verifications`
 - `GET /tenants/{tenantId}/policies`
 - `GET /tenants/{tenantId}/audit-events`
 - `GET /.../releases/{releaseId}/evidence-bundle`
 - `GET /health/live`, `GET /health/ready`, `GET /metrics`
+
+Phase 3 delivery mutations are intentionally narrow. A deployment can be created only
+when the release has a current, approved decision for the current evidence revision.
+The create response contains the rendered digest-pinned Kubernetes manifest and a
+deterministic `gitops_revision`. Sync records reconciliation; verify records named
+runtime checks (`rollout_complete`, `readiness`, `image_digest`, `telemetry`) and
+sets `healthy` only when all checks pass and the observed image digest matches the
+approved digest. Failed checks are retained and set the deployment to `degraded`.
+All deployment reads and writes are tenant scoped.
 
 ## Contract Rules
 

@@ -2,6 +2,7 @@ import type {
   ApiProblem,
   AuditEvent,
   BackgroundJob,
+  Deployment,
   Release,
   ReleaseDetail,
   TenantContext,
@@ -52,6 +53,23 @@ export const getRelease = (context: TenantContext, id: string) =>
 
 export const listAudit = (context: TenantContext) =>
   request<AuditEvent[]>('/audit-events', {}, context)
+
+export const createDeployment = (context: TenantContext, releaseId: string) =>
+  post<Deployment>(context, `/releases/${releaseId}/deployments`, { environment: 'staging', replicas: 1 })
+
+export const syncDeployment = (context: TenantContext, deploymentId: string) =>
+  post<Deployment>(context, `/deployments/${deploymentId}/sync`)
+
+export const verifyDeployment = (context: TenantContext, deployment: Deployment) =>
+  post<Deployment>(context, `/deployments/${deployment.id}/verify`, {
+    observed_digest: deployment.desired_digest,
+    checks: [
+      { check_name: 'rollout_complete', status: 'pass', observed_value: '1/1', expected_value: '1/1' },
+      { check_name: 'readiness', status: 'pass', observed_value: 'ready', expected_value: 'ready' },
+      { check_name: 'image_digest', status: 'pass', observed_value: deployment.desired_digest, expected_value: deployment.desired_digest },
+      { check_name: 'telemetry', status: 'pass', observed_value: 'scrape_ok', expected_value: 'scrape_ok' },
+    ],
+  })
 
 const post = <T>(context: TenantContext, path: string, body?: unknown, headers?: HeadersInit) =>
   request<T>(
@@ -177,5 +195,10 @@ export async function runScenario(
   const accepted = await post<BackgroundJob>(context, `/releases/${release.id}/evaluation-jobs`)
   const completed = await pollJob(context, accepted.id)
   if (completed.status === 'failed') throw new ApiError('Evaluation worker failed.', 503)
+  if (scenario === 'safe') {
+    const deployment = await createDeployment(context, release.id)
+    await syncDeployment(context, deployment.id)
+    await verifyDeployment(context, deployment)
+  }
   return getRelease(context, release.id)
 }

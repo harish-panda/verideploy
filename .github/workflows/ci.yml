@@ -92,3 +92,19 @@ jobs:
           pytest apps/api/tests/test_supply_chain_sbom.py
           apps/api/tests/test_supply_chain_reports.py
           --cov=verideploy --cov-report=term-missing
+
+  kubernetes-manifest:
+    name: Kubernetes manifest contract
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Render local Kustomize overlay
+        run: kubectl kustomize deploy/kustomize/overlays/local > /tmp/verideploy-local.yaml
+
+      - name: Check delivery invariants
+        run: |
+          grep -q 'kind: Deployment' /tmp/verideploy-local.yaml
+          grep -q 'image: verideploy-api:local' /tmp/verideploy-local.yaml
+          grep -q 'type: RollingUpdate' /tmp/verideploy-local.yaml
+          grep -q 'kind: PersistentVolumeClaim' /tmp/verideploy-local.yaml

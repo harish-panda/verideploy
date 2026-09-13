@@ -22,5 +22,8 @@ Do not commit secrets, unnecessary raw data, or very large generated files.
 | E-0202 | 2 | Trivy, Gitleaks, Cosign and SLSA reports are normalized with safe metadata and tenant-scoped persistence | Pytest | `test_supply_chain_reports.py`; 17 cases | 2026-09-13 | Done |
 | E-0203 | 2 | Unsafe supply-chain conditions produce explainable blocked decisions and safe evidence bundles are deterministic | Pytest/API | `test_supply_chain_reports.py`; policy and bundle cases | 2026-09-13 | Done |
 | E-0204 | 2 | CI builds the release image and runs the read-only scanner and policy contract suite | GitHub Actions workflow | `.github/workflows/ci.yml`; live run pending | 2026-09-13 | In progress |
+| E-0301 | 3 | Approved releases alone can create tenant-scoped deployments with deterministic digest-pinned manifests | Pytest/API | `test_deployments.py`; migration `0006_deployments`; 8 deployment cases | 2026-09-13 | Done |
+| E-0302 | 3 | Resource-limited kind delivery renders, loads, rolls out and persists local data | kind/Kubernetes | `deploy/scripts/kind-up.sh`, `kind-load.sh`, `apply-local.sh`; `verify-local.sh`; PVC Bound; rollout `1/1` | 2026-09-13 | Done |
+| E-0303 | 3 | Runtime checks and Prometheus metrics expose healthy or degraded delivery state for portal review | Pytest/API/Kubernetes | deployment verification tests; `/metrics`; portal `DeliveryPanel`; local readiness probe | 2026-09-13 | Done |
 
 Capture tests, CI runs, SBOM and scan reports, signatures, policies, screenshots, diagrams, deployment and rollback timelines, metrics, isolation tests, resource observations, and demo recordings.

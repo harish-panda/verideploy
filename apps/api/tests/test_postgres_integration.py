@@ -4,6 +4,7 @@ import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
+from conftest import cosign_report, cyclonedx_report, slsa_report, trivy_report
 from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -12,10 +13,14 @@ from verideploy.database import Base
 from verideploy.domain import service
 from verideploy.migrations import alembic_config
 from verideploy.schemas import (
-    EvidenceCreate,
     ProjectCreate,
+    ProvenanceReportCreate,
     ReleaseCreate,
+    SBOMReportCreate,
+    SecretReportCreate,
+    SignatureReportCreate,
     TenantCreate,
+    VulnerabilityReportCreate,
     WorkloadCreate,
 )
 
@@ -72,25 +77,51 @@ def test_postgres_schema_and_release_decision_flow(postgres_engine):
             "postgres-integration-release",
         )
         assert replayed is False
-        evidence = [
-            ("sbom", {"components": 4}),
-            ("vulnerability_scan", {"critical": 0, "high": 0}),
-            ("secret_scan", {"findings": 0}),
-            ("signature", {"verified": True}),
-        ]
-        for kind, payload in evidence:
-            service.add_evidence(
-                session,
-                identity,
-                release.id,
-                EvidenceCreate(
-                    kind=kind,
-                    status="pass",
-                    source="postgres-integration",
-                    content_hash="c" * 64,
-                    payload=payload,
-                ),
-            )
+        digest = release.artifact_digest
+        service.add_sbom_report(
+            session,
+            identity,
+            release.id,
+            SBOMReportCreate(subject_digest=digest, report=cyclonedx_report()),
+        )
+        service.add_vulnerability_report(
+            session,
+            identity,
+            release.id,
+            VulnerabilityReportCreate(
+                subject_digest=digest,
+                tool_version="0.69.1-test",
+                report=trivy_report(),
+            ),
+        )
+        service.add_secret_report(
+            session,
+            identity,
+            release.id,
+            SecretReportCreate(subject_digest=digest, tool_version="8.30.0-test", report=[]),
+        )
+        service.add_signature_report(
+            session,
+            identity,
+            release.id,
+            SignatureReportCreate(
+                subject_digest=digest,
+                tool_version="2.6.1-test",
+                verified=True,
+                report=cosign_report(digest),
+            ),
+        )
+        service.add_provenance_report(
+            session,
+            identity,
+            release.id,
+            ProvenanceReportCreate(
+                subject_digest=digest,
+                tool_version="2.6.1-test",
+                verified=True,
+                report=slsa_report(digest),
+            ),
+        )
         assert service.evaluate_release(session, identity, release.id).outcome == "approved"
 
         with pytest.raises(HTTPException) as denial:

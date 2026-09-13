@@ -21,7 +21,7 @@ VeriDeploy is a final-semester project focused on preventing unsafe releases of 
 
 ## Current status
 
-Phase 0, Phase 1 and the Phase 2 engineering exit gate are complete. Harish's Phase 2 explanation review and one retained local scanner evidence set remain open before Phase 3 begins.
+Phase 0, Phase 1, Phase 2 and the Phase 3 engineering exit gate are complete. Harish's Phase 3 explanation review and one retained local Kubernetes proof set remain open before Phase 4 begins.
 
 ## Start here
 

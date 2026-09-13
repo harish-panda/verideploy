@@ -50,6 +50,39 @@ export interface Decision {
 export interface ReleaseDetail extends Release {
   evidence: Evidence[]
   decisions: Decision[]
+  deployments: Deployment[]
+}
+
+export interface DeploymentVerification {
+  id: string
+  deployment_id: string
+  check_name: string
+  status: 'pass' | 'fail'
+  observed_value: string
+  expected_value: string
+  checked_at: string
+}
+
+export interface Deployment {
+  id: string
+  tenant_id: string
+  release_id: string
+  environment: string
+  namespace: string
+  strategy: string
+  state: 'pending' | 'syncing' | 'verifying' | 'healthy' | 'degraded' | 'failed'
+  sync_status: 'pending' | 'synced' | 'out_of_sync' | 'error'
+  health_status: 'unknown' | 'healthy' | 'degraded'
+  gitops_revision: string
+  desired_digest: string
+  observed_digest: string | null
+  replicas_desired: number
+  replicas_ready: number
+  desired_manifest: Record<string, unknown>
+  last_sync_at: string | null
+  last_verified_at: string | null
+  created_at: string
+  verifications?: DeploymentVerification[]
 }
 
 export interface AuditEvent {

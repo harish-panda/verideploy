@@ -2,7 +2,7 @@
 
 ## Test Boundary
 
-These tests execute real HTTP requests through FastAPI routing, Pydantic validation, identity dependencies, domain services and a real isolated SQLite database. They are API end-to-end tests for the current Phase 1 process boundary. They do not yet prove browser behavior, PostgreSQL/RLS, OIDC, Redis workers, Kubernetes or external scanners.
+These tests execute real HTTP requests through FastAPI routing, Pydantic validation, identity dependencies, domain services and a real isolated SQLite database. They cover the Phase 1 control-plane boundary, Phase 2 supply-chain evidence and Phase 3 delivery contract. They do not prove PostgreSQL/RLS, a live Argo CD controller or external scanner availability.
 
 ## Covered Cases
 
@@ -31,10 +31,16 @@ These tests execute real HTTP requests through FastAPI routing, Pydantic validat
 | Release isolation | Other tenant reads/evaluates release | Non-leaking `404` |
 | Audit isolation | Tenant views only its events | No cross-tenant records |
 | Persistence recovery | SQLite backup and restore | Original data recovered |
+| Deployment authorization | Blocked, warning, stale or unevaluated release | `409 release_not_approved` |
+| Deployment manifest | Approved digest, rolling strategy, bounded replicas | Deterministic digest-pinned manifest |
+| GitOps sync | Sync an authorized deployment | `synced` state and revision timestamp |
+| Runtime verification | Rollout, readiness, image digest and telemetry checks | `healthy` only when all pass |
+| Degraded evidence | Failed readiness or digest mismatch | Checks retained; deployment `degraded` |
+| Deployment isolation | Other tenant reads, syncs or verifies deployment | Non-leaking `404` |
 
 ## Current Result
 
-- 64 local tests passed; 1 PostgreSQL test skips unless its disposable database is enabled
+- 102 local tests passed; 1 PostgreSQL test skips unless its disposable database is enabled
 - 96% statement coverage
 - Ruff lint and format checks passed
 - Concurrent retry case also passed five consecutive focused runs

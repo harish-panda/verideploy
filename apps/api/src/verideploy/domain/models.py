@@ -148,3 +148,46 @@ class BackgroundJob(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Deployment(Base):
+    __tablename__ = "deployments"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "release_id", "environment"),
+        Index("ix_deployment_tenant_created", "tenant_id", "created_at"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    release_id: Mapped[str] = mapped_column(ForeignKey("releases.id"), index=True)
+    environment: Mapped[str] = mapped_column(String(40))
+    namespace: Mapped[str] = mapped_column(String(63))
+    strategy: Mapped[str] = mapped_column(String(30), default="rolling")
+    state: Mapped[str] = mapped_column(String(30), default="pending")
+    sync_status: Mapped[str] = mapped_column(String(20), default="pending")
+    health_status: Mapped[str] = mapped_column(String(20), default="unknown")
+    gitops_revision: Mapped[str] = mapped_column(String(64))
+    desired_digest: Mapped[str] = mapped_column(String(100))
+    observed_digest: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    replicas_desired: Mapped[int] = mapped_column(Integer, default=1)
+    replicas_ready: Mapped[int] = mapped_column(Integer, default=0)
+    desired_manifest: Mapped[dict] = mapped_column(JSON, default=dict)
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class DeploymentVerification(Base):
+    __tablename__ = "deployment_verifications"
+    __table_args__ = (
+        Index("ix_deployment_verification_tenant_checked", "tenant_id", "checked_at"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    deployment_id: Mapped[str] = mapped_column(ForeignKey("deployments.id"), index=True)
+    check_name: Mapped[str] = mapped_column(String(80))
+    status: Mapped[str] = mapped_column(String(20))
+    observed_value: Mapped[str] = mapped_column(String(500))
+    expected_value: Mapped[str] = mapped_column(String(500))
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

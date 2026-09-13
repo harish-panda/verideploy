@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: verideploy-local
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: verideploy
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/harish-panda/verideploy.git
+    targetRevision: main
+    path: deploy/kustomize/overlays/local
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: verideploy-local
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

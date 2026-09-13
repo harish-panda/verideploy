@@ -19,8 +19,8 @@
 - **rule_result:** release_id, decision_id, rule_id, outcome, severity, evidence_ids, message, remediation.
 - **release_decision:** id, tenant_id, release_id, policy_version_id, outcome, decided_at, supersedes_id.
 - **approval:** decision_id, tenant_id, actor_id, action, reason, expires_at.
-- **deployment:** release_id, tenant_id, environment_id, strategy, state, requested_digest, deployed_digest.
-- **verification_result:** deployment_id, objective, window, observed_value, threshold, result.
+- **deployment:** id, release_id, tenant_id, environment, namespace, strategy, state, sync_status, health_status, gitops_revision, desired_digest, observed_digest, replicas_desired, replicas_ready, desired_manifest, last_sync_at, last_verified_at, created_at. A tenant/release/environment unique constraint prevents duplicate delivery records.
+- **deployment_verification:** id, deployment_id, tenant_id, check_name, status, observed_value, expected_value, checked_at. Runtime proof is append-only per verification request and remains queryable for incident review.
 - **audit_event:** tenant_id, actor_type/id, action, target_type/id, correlation_id, occurred_at, outcome, metadata.
 
 ## Isolation Rules
@@ -30,4 +30,3 @@ Tenant ID is copied onto every tenant-owned row, validated against parent relati
 ## Retention
 
 Metadata remains for the project; raw local evidence is retained through reviews and then governed by configurable retention. Hashes and decision summaries remain after raw evidence expiry. Secrets are redacted before storage/display.
-

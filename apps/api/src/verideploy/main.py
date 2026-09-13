@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
+from sqlalchemy import text
 
 from verideploy.api.routes import router
 from verideploy.database import engine
@@ -32,3 +33,36 @@ def ready() -> dict[str, str]:
     with engine.connect() as connection:
         connection.exec_driver_sql("SELECT 1")
     return {"status": "ready"}
+
+
+@app.get("/metrics")
+def metrics() -> Response:
+    """Expose small, label-free Prometheus metrics for the local delivery demo."""
+    with engine.connect() as connection:
+        releases = connection.scalar(text("SELECT COUNT(*) FROM releases")) or 0
+        decisions = connection.scalar(text("SELECT COUNT(*) FROM decisions")) or 0
+        deployments = connection.scalar(text("SELECT COUNT(*) FROM deployments")) or 0
+        healthy = (
+            connection.scalar(
+                text("SELECT COUNT(*) FROM deployments WHERE health_status = 'healthy'")
+            )
+            or 0
+        )
+    body = "\n".join(
+        [
+            "# HELP verideploy_releases_total Release records observed by the control plane.",
+            "# TYPE verideploy_releases_total gauge",
+            f"verideploy_releases_total {releases}",
+            "# HELP verideploy_decisions_total Decision records evaluated by policy.",
+            "# TYPE verideploy_decisions_total gauge",
+            f"verideploy_decisions_total {decisions}",
+            "# HELP verideploy_deployments_total GitOps deployment records created.",
+            "# TYPE verideploy_deployments_total gauge",
+            f"verideploy_deployments_total {deployments}",
+            "# HELP verideploy_deployments_healthy Healthy runtime deployments.",
+            "# TYPE verideploy_deployments_healthy gauge",
+            f"verideploy_deployments_healthy {healthy}",
+            "",
+        ]
+    )
+    return Response(content=body, media_type="text/plain; version=0.0.4")

@@ -8,6 +8,9 @@ from test_release_flow import all_safe_evidence
 def test_health_and_openapi_contract_are_available(client):
     assert client.get("/health/live").json() == {"status": "ok"}
     assert client.get("/health/ready").json() == {"status": "ready"}
+    metrics = client.get("/metrics")
+    assert metrics.status_code == 200
+    assert "verideploy_releases_total" in metrics.text
     schema = client.get("/openapi.json").json()
     assert schema["info"]["title"] == "VeriDeploy Control Plane"
     assert "/api/v1/releases/{release_id}/evaluate" in schema["paths"]

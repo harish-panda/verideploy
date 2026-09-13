@@ -1,8 +1,8 @@
 # Project Status
 
 **Last updated:** 2026-09-13
-**Current phase:** Phase 2 engineering complete; learning review pending
-**Coding status:** Phase 2 feature freeze
+**Current phase:** Phase 3 engineering complete; learning review pending
+**Coding status:** Phase 3 feature freeze
 **Development mode:** Learner-led pairing; Codex acts as senior engineer, teacher and reviewer
 **Repository:** `main`, connected to `origin`
 
@@ -56,11 +56,34 @@
 - Phase 2 scanner tests, unsafe-condition blocking tests, bundle determinism tests and migration parity checks
 - Read-only CI supply-chain contract job that builds the image and runs the complete Phase 2 proof suite
 
+## Phase 3 Completed
+
+- Deployment and runtime verification models with migration `0006_deployments`
+- Delivery API that accepts only current approved releases and emits a deterministic GitOps revision
+- Digest-pinned desired Deployment manifest with bounded RollingUpdate, readiness/liveness probes and resource limits
+- GitOps sync callback and runtime verification endpoints for rollout, readiness, image digest and telemetry checks
+- Degraded deployment evidence retained when readiness or observed digest checks fail
+- Label-free Prometheus metrics endpoint for releases, decisions and deployment health
+- Resource-limited kind cluster configuration for one control-plane node
+- Kustomize base and local overlay with namespace, quota, PVC, API Deployment, NodePort Service and Prometheus scrape annotations
+- Argo CD Application manifest pointing to the Git-managed local overlay with safe non-pruning sync
+- Build, kind-load, apply, verify and rollback scripts
+- Real local proof: kind cluster ready, image loaded, PVC bound, API rollout `1/1`, readiness and metrics successful
+- Portal GitOps/runtime panel and safe-scenario delivery flow
+- Docker image corrected to include Alembic configuration and migrations for first-boot schema creation
+
+## Remaining Phase 3 Sign-Off
+
+- Harish completes the Phase 3 explanation review in `docs/learning/LEARNING-LOG.md`
+- Install Argo CD only if the presentation requires live sync UI; the manifest and local Kustomize proof are already retained
+- Capture the `kubectl` rollout, PVC, readiness and metrics output for the final report
+- Phase 4 begins only after this review: progressive delivery and runtime decisions
+
 ## Remaining Phase 2 Sign-Off
 
 - Harish completes the Phase 2 explanation review in `docs/learning/LEARNING-LOG.md`
 - Run the local producer tools once and retain the selected report files for the final report
-- Phase 3 begins only after this review: local Kubernetes delivery and GitOps
+- Phase 3 engineering is already complete; this learning review is a documentation gate only
 
 ## Remaining Phase 1 Sign-Off
 
@@ -73,8 +96,8 @@
 
 ## Next Authorized Work
 
-Do not add Phase 2 features. Rehearse the Phase 2 explanation review and retain one
-local scanner evidence set before starting Phase 3 local Kubernetes delivery.
+Do not add Phase 3 features. Rehearse the Phase 3 explanation review and retain one
+local Kubernetes delivery proof set before starting Phase 4 progressive delivery.
 
 ## Phase 0 Result
 

@@ -212,6 +212,7 @@ class ReleaseRead(ORMModel):
 class ReleaseDetail(ReleaseRead):
     evidence: list[EvidenceRead]
     decisions: list[DecisionRead]
+    deployments: list["DeploymentRead"] = Field(default_factory=list)
 
 
 class EvidenceBundleRead(BaseModel):
@@ -220,6 +221,67 @@ class EvidenceBundleRead(BaseModel):
     evidence: list[EvidenceRead]
     decision: DecisionRead
     bundle_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class DeploymentCreate(BaseModel):
+    environment: str = Field(pattern=r"^[a-z][a-z0-9-]{1,39}$")
+    namespace: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9-]{1,62}$")
+    strategy: Literal["rolling"] = "rolling"
+    replicas: int = Field(default=1, ge=1, le=5)
+
+
+class DeploymentCheckCreate(BaseModel):
+    check_name: Literal["rollout_complete", "readiness", "image_digest", "telemetry"]
+    status: Literal["pass", "fail"]
+    observed_value: str = Field(min_length=1, max_length=500)
+    expected_value: str = Field(min_length=1, max_length=500)
+
+
+class DeploymentVerificationCreate(BaseModel):
+    observed_digest: str
+    checks: list[DeploymentCheckCreate] = Field(min_length=1, max_length=10)
+
+    @field_validator("observed_digest")
+    @classmethod
+    def observed_digest_must_be_immutable(cls, value: str) -> str:
+        if not value.startswith("sha256:") or len(value) != 71:
+            raise ValueError("observed_digest must be a sha256 digest")
+        return value
+
+
+class DeploymentVerificationRead(ORMModel):
+    id: str
+    deployment_id: str
+    check_name: str
+    status: str
+    observed_value: str
+    expected_value: str
+    checked_at: datetime
+
+
+class DeploymentRead(ORMModel):
+    id: str
+    tenant_id: str
+    release_id: str
+    environment: str
+    namespace: str
+    strategy: str
+    state: str
+    sync_status: str
+    health_status: str
+    gitops_revision: str
+    desired_digest: str
+    observed_digest: str | None
+    replicas_desired: int
+    replicas_ready: int
+    desired_manifest: dict[str, Any]
+    last_sync_at: datetime | None
+    last_verified_at: datetime | None
+    created_at: datetime
+
+
+class DeploymentDetail(DeploymentRead):
+    verifications: list[DeploymentVerificationRead]
 
 
 class AuditEventRead(ORMModel):
@@ -247,3 +309,6 @@ class BackgroundJobRead(ORMModel):
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
+
+
+ReleaseDetail.model_rebuild()

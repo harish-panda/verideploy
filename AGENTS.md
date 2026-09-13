@@ -8,7 +8,7 @@ The primary personal outcome is that Harish can explain, modify, operate and def
 
 ## Current Stage
 
-**Phase 0 is complete. Phase 1 is complete. Phase 2 — Supply-Chain Security Evidence is active and authorized.** Keep work inside the Phase 2 acceptance criteria until its exit gate is demonstrated.
+**Phase 0, Phase 1 and Phase 2 are complete. Phase 3 — Local Cloud-Native Delivery is active and authorized.** Keep work inside the Phase 3 acceptance criteria until its exit gate is demonstrated.
 
 ## Read Before Working
 

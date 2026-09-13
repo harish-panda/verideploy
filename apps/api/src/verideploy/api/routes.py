@@ -9,12 +9,17 @@ from verideploy.api.dependencies import RequestIdentity, require_roles
 from verideploy.database import get_session
 from verideploy.domain import service
 from verideploy.domain.enums import Role
-from verideploy.domain.models import AuditEvent, Decision, Evidence, RuleResult
+from verideploy.domain.models import AuditEvent, Decision, Deployment, Evidence, RuleResult
 from verideploy.jobs import run_evaluation_job
 from verideploy.schemas import (
     AuditEventRead,
     BackgroundJobRead,
     DecisionRead,
+    DeploymentCreate,
+    DeploymentDetail,
+    DeploymentRead,
+    DeploymentVerificationCreate,
+    DeploymentVerificationRead,
     EvidenceBundleRead,
     EvidenceCreate,
     EvidenceRead,
@@ -54,6 +59,12 @@ ReleaseWriterIdentity = Annotated[
 EvaluatorIdentity = Annotated[
     RequestIdentity,
     Depends(require_roles(Role.PLATFORM_ADMIN, Role.TENANT_ADMIN, Role.DEVELOPER, Role.APPROVER)),
+]
+DeploymentWriterIdentity = Annotated[
+    RequestIdentity,
+    Depends(
+        require_roles(Role.PLATFORM_ADMIN, Role.TENANT_ADMIN, Role.DEVELOPER, Role.CI_IDENTITY)
+    ),
 ]
 
 
@@ -177,11 +188,81 @@ def release_detail(release_id: str, session: DB, identity: ReaderIdentity):
     release = service.get_release(session, identity, release_id)
     evidence = list(session.scalars(select(Evidence).where(Evidence.release_id == release.id)))
     decisions = list(session.scalars(select(Decision).where(Decision.release_id == release.id)))
+    deployments = list(
+        session.scalars(
+            select(Deployment)
+            .where(
+                Deployment.release_id == release.id,
+                Deployment.tenant_id == identity.tenant_id,
+            )
+            .order_by(Deployment.created_at.desc())
+        )
+    )
     return ReleaseDetail(
         **ReleaseRead.model_validate(release).model_dump(),
         evidence=[EvidenceRead.model_validate(item) for item in evidence],
         decisions=[decision_read(session, item) for item in decisions],
+        deployments=[DeploymentRead.model_validate(item) for item in deployments],
     )
+
+
+def deployment_detail_read(
+    session: Session, identity: RequestIdentity, deployment: Deployment
+) -> DeploymentDetail:
+    return DeploymentDetail(
+        **DeploymentRead.model_validate(deployment).model_dump(),
+        verifications=[
+            DeploymentVerificationRead.model_validate(item)
+            for item in service.list_deployment_verifications(session, identity, deployment.id)
+        ],
+    )
+
+
+@router.post(
+    "/releases/{release_id}/deployments",
+    response_model=DeploymentRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_deployment(
+    release_id: str,
+    data: DeploymentCreate,
+    session: DB,
+    identity: DeploymentWriterIdentity,
+):
+    return service.create_deployment(session, identity, release_id, data)
+
+
+@router.post("/deployments/{deployment_id}/sync", response_model=DeploymentRead)
+def sync_deployment(deployment_id: str, session: DB, identity: DeploymentWriterIdentity):
+    return service.sync_deployment(session, identity, deployment_id)
+
+
+@router.post("/deployments/{deployment_id}/verify", response_model=DeploymentDetail)
+def verify_deployment(
+    deployment_id: str,
+    data: DeploymentVerificationCreate,
+    session: DB,
+    identity: DeploymentWriterIdentity,
+):
+    deployment = service.verify_deployment(session, identity, deployment_id, data)
+    return deployment_detail_read(session, identity, deployment)
+
+
+@router.get("/deployments/{deployment_id}", response_model=DeploymentDetail)
+def deployment_detail(deployment_id: str, session: DB, identity: ReaderIdentity):
+    deployment = service.get_deployment(session, identity, deployment_id)
+    return deployment_detail_read(session, identity, deployment)
+
+
+@router.get(
+    "/deployments/{deployment_id}/verifications",
+    response_model=list[DeploymentVerificationRead],
+)
+def deployment_verifications(deployment_id: str, session: DB, identity: ReaderIdentity):
+    return [
+        DeploymentVerificationRead.model_validate(item)
+        for item in service.list_deployment_verifications(session, identity, deployment_id)
+    ]
 
 
 @router.get("/releases/{release_id}/evidence-bundle", response_model=EvidenceBundleRead)
