@@ -21,7 +21,7 @@ VeriDeploy is a final-semester project focused on preventing unsafe releases of 
 
 ## Current status
 
-Phase 0 and the Phase 1 engineering exit gate are complete. Harish's Phase 1 explanation review remains open before Phase 2 begins.
+Phase 0, Phase 1 and the Phase 2 engineering exit gate are complete. Harish's Phase 2 explanation review and one retained local scanner evidence set remain open before Phase 3 begins.
 
 ## Start here
 
@@ -31,7 +31,7 @@ Phase 0 and the Phase 1 engineering exit gate are complete. Harish's Phase 1 exp
 4. [`docs/ROADMAP.md`](docs/ROADMAP.md) — delivery phases
 5. [`docs/README.md`](docs/README.md) — complete documentation map
 
-## Run the Phase 1 API
+## Run the API
 
 ```bash
 python3 -m venv .venv
@@ -76,7 +76,7 @@ Run validation:
 .venv/bin/pytest --cov=verideploy --cov-report=term-missing
 ```
 
-## Run the Phase 1 portal
+## Run the portal
 
 Keep the API running, then use a second terminal:
 

@@ -18,5 +18,9 @@ Do not commit secrets, unnecessary raw data, or very large generated files.
 | E-0110 | 1 | Portal renders explainable decisions at desktop and mobile widths | React/Playwright | 2 component tests; 4 Chrome UI tests; 1 live Chrome test; `screenshots/` | 2026-09-12 | Done |
 | E-0111 | 1 | Phase 1 API contract and engineering exit proof are retained | OpenAPI/verification | `openapi-phase1.json`; `PHASE-1-VERIFICATION.md` | 2026-09-12 | Done |
 | E-0112 | 1 | Branded Bento Box portal is readable in light and dark modes with platform-sized fields and an explainable release pipeline | Playwright/visual proof | 4 Chrome UI tests; `screenshots/phase1-bento-dark.png`; `screenshots/phase1-bento-light.png`; `screenshots/phase1-onboarding-dark.png`; `screenshots/phase1-onboarding-light.png` | 2026-09-12 | Done |
+| E-0201 | 2 | Syft CycloneDX reports are validated, hashed and bound to immutable release digests | Pytest | `test_supply_chain_sbom.py`; 12 cases; migration `0005_supply_chain_evidence` | 2026-09-13 | Done |
+| E-0202 | 2 | Trivy, Gitleaks, Cosign and SLSA reports are normalized with safe metadata and tenant-scoped persistence | Pytest | `test_supply_chain_reports.py`; 17 cases | 2026-09-13 | Done |
+| E-0203 | 2 | Unsafe supply-chain conditions produce explainable blocked decisions and safe evidence bundles are deterministic | Pytest/API | `test_supply_chain_reports.py`; policy and bundle cases | 2026-09-13 | Done |
+| E-0204 | 2 | CI builds the release image and runs the read-only scanner and policy contract suite | GitHub Actions workflow | `.github/workflows/ci.yml`; live run pending | 2026-09-13 | In progress |
 
 Capture tests, CI runs, SBOM and scan reports, signatures, policies, screenshots, diagrams, deployment and rollback timelines, metrics, isolation tests, resource observations, and demo recordings.

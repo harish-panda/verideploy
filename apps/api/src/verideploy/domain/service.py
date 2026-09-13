@@ -21,13 +21,27 @@ from verideploy.domain.models import (
     Tenant,
     Workload,
 )
-from verideploy.domain.policy import evaluate
+from verideploy.domain.policy import POLICY_VERSION, evaluate
 from verideploy.schemas import (
     EvidenceCreate,
     ProjectCreate,
+    ProvenanceReportCreate,
     ReleaseCreate,
+    SBOMReportCreate,
+    SecretReportCreate,
+    SignatureReportCreate,
     TenantCreate,
+    VulnerabilityReportCreate,
     WorkloadCreate,
+)
+from verideploy.supply_chain.normalizers import (
+    InvalidScannerReport,
+    NormalizedEvidence,
+    normalize_cosign_verification,
+    normalize_gitleaks_json,
+    normalize_slsa_provenance,
+    normalize_syft_cyclonedx,
+    normalize_trivy_json,
 )
 
 
@@ -281,33 +295,55 @@ def get_background_job(session: Session, identity: RequestIdentity, job_id: str)
     return job
 
 
-def add_evidence(
-    session: Session, identity: RequestIdentity, release_id: str, data: EvidenceCreate
+def _persist_evidence(
+    session: Session,
+    identity: RequestIdentity,
+    release: Release,
+    *,
+    kind: str,
+    evidence_status: str,
+    source: str,
+    content_hash: str,
+    payload: dict,
+    subject_digest: str | None = None,
+    report_format: str | None = None,
+    schema_version: str | None = None,
+    tool_version: str | None = None,
+    integrity_verified: bool = False,
 ) -> Evidence:
-    release = get_release(session, identity, release_id)
     existing = session.scalar(
         select(Evidence).where(
             Evidence.release_id == release.id,
             Evidence.tenant_id == identity.tenant_id,
-            Evidence.kind == data.kind.value,
+            Evidence.kind == kind,
         )
     )
     if existing:
-        existing.status = data.status.value
-        existing.source = data.source
-        existing.content_hash = data.content_hash
-        existing.payload = data.payload
+        existing.status = evidence_status
+        existing.source = source
+        existing.content_hash = content_hash
+        existing.subject_digest = subject_digest
+        existing.report_format = report_format
+        existing.schema_version = schema_version
+        existing.tool_version = tool_version
+        existing.integrity_verified = integrity_verified
+        existing.payload = payload
         evidence = existing
         action = "evidence.replaced"
     else:
         evidence = Evidence(
             tenant_id=identity.tenant_id,
             release_id=release.id,
-            kind=data.kind.value,
-            status=data.status.value,
-            source=data.source,
-            content_hash=data.content_hash,
-            payload=data.payload,
+            kind=kind,
+            status=evidence_status,
+            source=source,
+            content_hash=content_hash,
+            subject_digest=subject_digest,
+            report_format=report_format,
+            schema_version=schema_version,
+            tool_version=tool_version,
+            integrity_verified=integrity_verified,
+            payload=payload,
         )
         session.add(evidence)
         action = "evidence.added"
@@ -327,8 +363,11 @@ def add_evidence(
         evidence,
         {
             "release_id": release.id,
-            "kind": data.kind.value,
+            "kind": kind,
+            "content_hash": content_hash,
             "evidence_revision": release.evidence_revision,
+            "integrity_verified": integrity_verified,
+            "subject_digest": subject_digest,
         },
     )
     if release.state != previous_state:
@@ -345,6 +384,170 @@ def add_evidence(
     session.commit()
     session.refresh(evidence)
     return evidence
+
+
+def add_evidence(
+    session: Session, identity: RequestIdentity, release_id: str, data: EvidenceCreate
+) -> Evidence:
+    release = get_release(session, identity, release_id)
+    return _persist_evidence(
+        session,
+        identity,
+        release,
+        kind=data.kind.value,
+        evidence_status=data.status.value,
+        source=data.source,
+        content_hash=data.content_hash,
+        payload=data.payload,
+    )
+
+
+def add_sbom_report(
+    session: Session, identity: RequestIdentity, release_id: str, data: SBOMReportCreate
+) -> Evidence:
+    release = get_release(session, identity, release_id)
+    if data.subject_digest != release.artifact_digest:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "evidence_subject_mismatch",
+                "message": "The SBOM subject digest does not match this release artifact.",
+            },
+        )
+    try:
+        normalized = normalize_syft_cyclonedx(data.report, data.subject_digest)
+    except InvalidScannerReport as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "invalid_scanner_report", "message": str(error)},
+        ) from error
+    return _persist_evidence(
+        session,
+        identity,
+        release,
+        kind=normalized.kind.value,
+        evidence_status=normalized.status.value,
+        source=normalized.source,
+        content_hash=normalized.content_hash,
+        payload=normalized.payload,
+        subject_digest=normalized.subject_digest,
+        report_format=normalized.report_format,
+        schema_version=normalized.schema_version,
+        tool_version=normalized.tool_version,
+        integrity_verified=True,
+    )
+
+
+def _assert_evidence_subject(release: Release, subject_digest: str, label: str) -> None:
+    if subject_digest != release.artifact_digest:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "evidence_subject_mismatch",
+                "message": f"The {label} subject digest does not match this release artifact.",
+            },
+        )
+
+
+def _normalize_or_422(factory) -> NormalizedEvidence:
+    try:
+        return factory()
+    except InvalidScannerReport as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "invalid_scanner_report", "message": str(error)},
+        ) from error
+
+
+def _persist_normalized(
+    session: Session,
+    identity: RequestIdentity,
+    release: Release,
+    normalized: NormalizedEvidence,
+) -> Evidence:
+    return _persist_evidence(
+        session,
+        identity,
+        release,
+        kind=normalized.kind.value,
+        evidence_status=normalized.status.value,
+        source=normalized.source,
+        content_hash=normalized.content_hash,
+        payload=normalized.payload,
+        subject_digest=normalized.subject_digest,
+        report_format=normalized.report_format,
+        schema_version=normalized.schema_version,
+        tool_version=normalized.tool_version,
+        integrity_verified=True,
+    )
+
+
+def add_vulnerability_report(
+    session: Session,
+    identity: RequestIdentity,
+    release_id: str,
+    data: VulnerabilityReportCreate,
+) -> Evidence:
+    release = get_release(session, identity, release_id)
+    _assert_evidence_subject(release, data.subject_digest, "vulnerability report")
+    normalized = _normalize_or_422(
+        lambda: normalize_trivy_json(data.report, data.subject_digest, data.tool_version)
+    )
+    return _persist_normalized(session, identity, release, normalized)
+
+
+def add_secret_report(
+    session: Session,
+    identity: RequestIdentity,
+    release_id: str,
+    data: SecretReportCreate,
+) -> Evidence:
+    release = get_release(session, identity, release_id)
+    _assert_evidence_subject(release, data.subject_digest, "secret report")
+    normalized = _normalize_or_422(
+        lambda: normalize_gitleaks_json(data.report, data.subject_digest, data.tool_version)
+    )
+    return _persist_normalized(session, identity, release, normalized)
+
+
+def add_signature_report(
+    session: Session,
+    identity: RequestIdentity,
+    release_id: str,
+    data: SignatureReportCreate,
+) -> Evidence:
+    release = get_release(session, identity, release_id)
+    _assert_evidence_subject(release, data.subject_digest, "signature report")
+    normalized = _normalize_or_422(
+        lambda: normalize_cosign_verification(
+            data.report,
+            data.subject_digest,
+            data.tool_version,
+            data.verified,
+            data.failure_reason,
+        )
+    )
+    return _persist_normalized(session, identity, release, normalized)
+
+
+def add_provenance_report(
+    session: Session,
+    identity: RequestIdentity,
+    release_id: str,
+    data: ProvenanceReportCreate,
+) -> Evidence:
+    release = get_release(session, identity, release_id)
+    _assert_evidence_subject(release, data.subject_digest, "provenance report")
+    normalized = _normalize_or_422(
+        lambda: normalize_slsa_provenance(
+            data.report,
+            data.subject_digest,
+            data.tool_version,
+            data.verified,
+            data.failure_reason,
+        )
+    )
+    return _persist_normalized(session, identity, release, normalized)
 
 
 def evaluate_release(session: Session, identity: RequestIdentity, release_id: str) -> Decision:
@@ -369,7 +572,7 @@ def evaluate_release(session: Session, identity: RequestIdentity, release_id: st
             )
         )
     )
-    outcome, evaluated_rules = evaluate(evidence)
+    outcome, evaluated_rules = evaluate(evidence, release.artifact_digest)
     summary = {
         "approved": "All mandatory release-safety gates passed.",
         "warning": "Mandatory gates passed, but reviewable warnings remain.",
@@ -379,6 +582,7 @@ def evaluate_release(session: Session, identity: RequestIdentity, release_id: st
         tenant_id=identity.tenant_id,
         release_id=release.id,
         evidence_revision=release.evidence_revision,
+        policy_version=POLICY_VERSION,
         outcome=outcome.value,
         summary=summary,
     )

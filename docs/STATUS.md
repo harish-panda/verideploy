@@ -1,8 +1,8 @@
 # Project Status
 
-**Last updated:** 2026-09-12  
-**Current phase:** Phase 1 engineering complete; learning review pending
-**Coding status:** Phase 1 feature freeze
+**Last updated:** 2026-09-13
+**Current phase:** Phase 2 engineering complete; learning review pending
+**Coding status:** Phase 2 feature freeze
 **Development mode:** Learner-led pairing; Codex acts as senior engineer, teacher and reviewer
 **Repository:** `main`, connected to `origin`
 
@@ -43,6 +43,25 @@
 - Persistent local SQLite data profile with tested backup and restore commands
 - Initial transparent VeriDeploy brand logo added for the portal, README, report and presentation
 
+## Phase 2 Completed
+
+- Syft CycloneDX 1.5/1.6 SBOM ingestion with producer validation, component counts, raw report retention and artifact binding
+- Trivy JSON vulnerability ingestion with severity/fixability counts and critical-vulnerability blocking
+- Gitleaks JSON ingestion with redacted findings so secret values and match text are never stored
+- Cosign verification result ingestion with digest matching and explicit unsigned/identity/verification failure reasons
+- SLSA v1 in-toto provenance ingestion with builder and subject validation
+- Evidence metadata migration `0005_supply_chain_evidence` and integrity-aware API schemas
+- Versioned `phase2-v1` policy with stable rule ordering, artifact-bound evidence checks, provenance/signature checks and remediation text
+- Deterministic evidence bundle endpoint with current-revision guard and tenant isolation
+- Phase 2 scanner tests, unsafe-condition blocking tests, bundle determinism tests and migration parity checks
+- Read-only CI supply-chain contract job that builds the image and runs the complete Phase 2 proof suite
+
+## Remaining Phase 2 Sign-Off
+
+- Harish completes the Phase 2 explanation review in `docs/learning/LEARNING-LOG.md`
+- Run the local producer tools once and retain the selected report files for the final report
+- Phase 3 begins only after this review: local Kubernetes delivery and GitOps
+
 ## Remaining Phase 1 Sign-Off
 
 - Harish completes the Phase 1 explanation review in `docs/learning/PHASE-1-REVIEW.md`
@@ -54,7 +73,8 @@
 
 ## Next Authorized Work
 
-Do not add Phase 1 features. Rehearse the learning review, then start Phase 2 scanner integrations after Harish confirms the Phase 1 flow.
+Do not add Phase 2 features. Rehearse the Phase 2 explanation review and retain one
+local scanner evidence set before starting Phase 3 local Kubernetes delivery.
 
 ## Phase 0 Result
 

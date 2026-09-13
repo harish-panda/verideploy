@@ -21,7 +21,7 @@ function contrast(foreground: string, background: string) {
 const release = {
   id: 'release-demo', tenant_id: 'tenant-demo', workload_id: 'workload-demo',
   commit_sha: 'a'.repeat(40), artifact_digest: `sha256:${'b'.repeat(64)}`,
-  state: 'blocked', evidence_revision: 4, created_by: 'harish-demo',
+  state: 'blocked', evidence_revision: 5, created_by: 'harish-demo',
   created_at: '2026-09-12T12:00:00Z',
 }
 
@@ -34,7 +34,7 @@ test.beforeEach(async ({ page }) => {
     const path = new URL(route.request().url()).pathname
     if (path.endsWith('/releases')) return route.fulfill({ json: [release] })
     if (path.endsWith('/audit-events')) return route.fulfill({ json: [{ id: 'audit-1', actor_id: 'harish-demo', action: 'release.evaluated', target_type: 'release', target_id: release.id, outcome: 'success', details: {}, occurred_at: '2026-09-12T12:02:00Z' }] })
-    if (path.endsWith(`/releases/${release.id}`)) return route.fulfill({ json: { ...release, evidence: [{ id: 'ev-1', release_id: release.id, kind: 'vulnerability_scan', status: 'fail', source: 'trivy', content_hash: 'c'.repeat(64), payload: { critical: 2, high: 3 }, observed_at: '2026-09-12T12:01:00Z' }], decisions: [{ id: 'decision-1', release_id: release.id, policy_version: 'phase1-v1', evidence_revision: 4, outcome: 'blocked', summary: 'One or more mandatory release-safety gates failed.', decided_at: '2026-09-12T12:02:00Z', rule_results: [{ rule_id: 'vulnerabilities.no_critical', outcome: 'fail', severity: 'critical', message: 'Critical vulnerabilities were found.', remediation: 'Patch or replace the affected dependency.' }] }] } })
+    if (path.endsWith(`/releases/${release.id}`)) return route.fulfill({ json: { ...release, evidence: [{ id: 'ev-1', release_id: release.id, kind: 'vulnerability_scan', status: 'fail', source: 'trivy', content_hash: 'c'.repeat(64), subject_digest: release.artifact_digest, report_format: 'trivy-json', schema_version: '2', tool_version: '0.69.1', integrity_verified: true, payload: { critical: 2, high: 3 }, observed_at: '2026-09-12T12:01:00Z' }], decisions: [{ id: 'decision-1', release_id: release.id, policy_version: 'phase2-v1', evidence_revision: 5, outcome: 'blocked', summary: 'One or more mandatory release-safety gates failed.', decided_at: '2026-09-12T12:02:00Z', rule_results: [{ rule_id: 'vulnerabilities.no_critical', outcome: 'fail', severity: 'critical', message: 'Critical vulnerabilities were found.', remediation: 'Patch or replace the affected dependency.' }] }] } })
     return route.fulfill({ status: 404, json: { detail: 'Not found' } })
   })
 })

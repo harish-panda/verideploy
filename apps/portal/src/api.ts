@@ -96,25 +96,84 @@ export async function runScenario(
     },
     { 'Idempotency-Key': crypto.randomUUID() },
   )
-  const evidence = [
-    ['sbom', { components: 47 }, 'pass'],
-    [
-      'vulnerability_scan',
-      { critical: scenario === 'blocked' ? 2 : 0, high: scenario === 'blocked' ? 3 : 0 },
-      scenario === 'blocked' ? 'fail' : 'pass',
-    ],
-    ['secret_scan', { findings: 0 }, 'pass'],
-    ['signature', { verified: true }, 'pass'],
-  ] as const
-  for (const [kind, payload, status] of evidence) {
-    await post(context, `/releases/${release.id}/evidence`, {
-      kind,
-      status,
-      source: 'portal-demo-fixture',
-      content_hash: seed.padEnd(64, 'c').slice(0, 64),
-      payload,
-    })
-  }
+  const digest = release.artifact_digest
+  const critical = scenario === 'blocked' ? 2 : 0
+  const high = scenario === 'blocked' ? 3 : 0
+  const vulnerabilities = [
+    ...Array.from({ length: critical }, (_, index) => ({
+      VulnerabilityID: `CVE-2026-CRITICAL-${index}`,
+      PkgName: 'demo-package',
+      InstalledVersion: '1.0.0',
+      FixedVersion: '1.0.1',
+      Severity: 'CRITICAL',
+    })),
+    ...Array.from({ length: high }, (_, index) => ({
+      VulnerabilityID: `CVE-2026-HIGH-${index}`,
+      PkgName: 'demo-package',
+      InstalledVersion: '1.0.0',
+      FixedVersion: '1.0.1',
+      Severity: 'HIGH',
+    })),
+  ]
+  await post(context, `/releases/${release.id}/evidence/sbom`, {
+    subject_digest: digest,
+    report: {
+      bomFormat: 'CycloneDX',
+      specVersion: '1.6',
+      metadata: { tools: { components: [{ type: 'application', name: 'syft', version: '1.20.0-demo' }] } },
+      components: Array.from({ length: 47 }, (_, index) => ({
+        type: 'library', name: `component-${index + 1}`, version: '1.0.0',
+      })),
+    },
+  })
+  await post(context, `/releases/${release.id}/evidence/vulnerabilities`, {
+    subject_digest: digest,
+    tool_version: '0.69.1-demo',
+    report: {
+      SchemaVersion: 2,
+      ArtifactName: 'ghcr.io/verideploy/demo',
+      ArtifactType: 'container_image',
+      Results: [{ Target: 'demo', Vulnerabilities: vulnerabilities }],
+    },
+  })
+  await post(context, `/releases/${release.id}/evidence/secrets`, {
+    subject_digest: digest,
+    tool_version: '8.30.0-demo',
+    report: scenario === 'blocked'
+      ? [{ RuleID: 'generic-api-key', Description: 'Demo secret', File: 'settings.py', StartLine: 8 }]
+      : [],
+  })
+  const signatureVerified = scenario === 'safe'
+  await post(context, `/releases/${release.id}/evidence/signature`, {
+    subject_digest: digest,
+    tool_version: '2.6.1-demo',
+    verified: signatureVerified,
+    failure_reason: signatureVerified ? null : 'no_matching_signature',
+    report: signatureVerified
+      ? [{ critical: {
+        identity: { 'docker-reference': 'ghcr.io/verideploy/demo' },
+        image: { 'docker-manifest-digest': digest },
+        type: 'cosign container image signature',
+      }, optional: {
+        Issuer: 'https://token.actions.githubusercontent.com',
+        Subject: 'https://github.com/verideploy/demo/.github/workflows/build.yml@refs/heads/main',
+      } }]
+      : [],
+  })
+  await post(context, `/releases/${release.id}/evidence/provenance`, {
+    subject_digest: digest,
+    tool_version: '2.6.1-demo',
+    verified: true,
+    report: {
+      _type: 'https://in-toto.io/Statement/v1',
+      subject: [{ name: 'ghcr.io/verideploy/demo', digest: { sha256: digest.slice(7) } }],
+      predicateType: 'https://slsa.dev/provenance/v1',
+      predicate: {
+        buildDefinition: { buildType: 'https://actions.github.io/buildtypes/workflow/v1' },
+        runDetails: { builder: { id: 'https://github.com/actions/runner' } },
+      },
+    },
+  })
   const accepted = await post<BackgroundJob>(context, `/releases/${release.id}/evaluation-jobs`)
   const completed = await pollJob(context, accepted.id)
   if (completed.status === 'failed') throw new ApiError('Evaluation worker failed.', 503)

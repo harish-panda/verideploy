@@ -82,3 +82,26 @@ This is a living record. A concept is marked complete only after Harish implemen
 - **Purpose:** Trace a user action across React, typed API calls, FastAPI, persistence, background work, policy and the audit trail.
 - **Files:** `apps/portal/`, `test_postgres_integration.py`, `docs/evidence/PHASE-1-VERIFICATION.md`, `docs/ux/DESIGN-SYSTEM.md`
 - **Practice:** Run one safe and one blocked release from the portal, switch and reload both themes, identify the network calls, and explain how Artifact, Evidence, Policy and Promotion map to stored evidence, decisions and audit events.
+
+## Phase 2
+
+### L-12 Scanner Reports and Artifact Binding
+
+- **Status:** In progress - implementation and tests exist
+- **Purpose:** Understand why a scanner report is not trustworthy until its producer metadata, canonical hash and subject digest are validated.
+- **Files:** `apps/api/src/verideploy/supply_chain/normalizers.py`, `apps/api/src/verideploy/schemas.py`, `apps/api/src/verideploy/domain/models.py`, `apps/api/tests/test_supply_chain_sbom.py`, `apps/api/tests/test_supply_chain_reports.py`
+- **Practice:** Submit one valid and one mismatched-digest report for each scanner endpoint and explain which validation boundary rejects it.
+
+### L-13 Versioned Supply-Chain Policy
+
+- **Status:** In progress - implementation and tests exist
+- **Purpose:** Trace normalized evidence into deterministic rule results and a blocked or approved release decision.
+- **Files:** `apps/api/src/verideploy/domain/policy.py`, `apps/api/tests/test_supply_chain_reports.py`
+- **Practice:** Change one fixture from safe to unsafe, evaluate the release, and explain the exact rule ID and remediation shown to the operator.
+
+### L-14 CI Evidence and Cryptographic Proof
+
+- **Status:** In progress - contract job exists; local producer run still needs to be captured
+- **Purpose:** Understand how CI and local tools create SBOM, vulnerability, secret, signature and provenance evidence without storing private keys.
+- **Files:** `.github/workflows/ci.yml`, `.syft.yaml`, `docs/operations/SUPPLY-CHAIN-CI.md`
+- **Practice:** Read the supply-chain job line by line, identify its least-privilege permissions, run the local producer commands, and retain one evidence set.

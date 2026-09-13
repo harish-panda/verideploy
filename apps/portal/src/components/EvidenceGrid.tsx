@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock3, Database, FileKey2, PackageSearch, ScanSearch } from 'lucide-react'
+import { BadgeCheck, CheckCircle2, Clock3, Database, FileKey2, GitBranch, PackageSearch, ScanSearch } from 'lucide-react'
 import type { Evidence } from '../types'
 
 const names: Record<string, string> = {
@@ -6,9 +6,10 @@ const names: Record<string, string> = {
   vulnerability_scan: 'Vulnerability scan',
   secret_scan: 'Secret scan',
   signature: 'Artifact signature',
+  provenance: 'Build provenance',
 }
 
-const icons = { sbom: PackageSearch, vulnerability_scan: ScanSearch, secret_scan: FileKey2, signature: CheckCircle2 }
+const icons = { sbom: PackageSearch, vulnerability_scan: ScanSearch, secret_scan: FileKey2, signature: CheckCircle2, provenance: GitBranch }
 
 export function EvidenceGrid({ evidence }: { evidence: Evidence[] }) {
   return (
@@ -31,7 +32,10 @@ export function EvidenceGrid({ evidence }: { evidence: Evidence[] }) {
                 <div>
                   <strong>{names[item.kind] ?? item.kind}</strong>
                   <span className={`signal signal--${item.status}`}>{item.status}</span>
-                  <p>{item.source}</p>
+                  <p className="evidence-meta">{item.source}{item.tool_version ? ` ${item.tool_version}` : ''}</p>
+                  {item.integrity_verified && (
+                    <span className="integrity-chip"><BadgeCheck size={13} aria-hidden="true" /> Artifact bound</span>
+                  )}
                   <small><Clock3 size={13} aria-hidden="true" /> {new Date(item.observed_at).toLocaleString()}</small>
                 </div>
               </article>

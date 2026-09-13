@@ -21,6 +21,7 @@ class EvidenceKind(StrEnum):
     VULNERABILITY_SCAN = "vulnerability_scan"
     SECRET_SCAN = "secret_scan"
     SIGNATURE = "signature"
+    PROVENANCE = "provenance"
 
 
 class EvidenceStatus(StrEnum):

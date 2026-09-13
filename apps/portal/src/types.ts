@@ -19,6 +19,11 @@ export interface Evidence {
   status: 'pass' | 'fail' | 'unavailable'
   source: string
   content_hash: string
+  subject_digest: string | null
+  report_format: string | null
+  schema_version: string | null
+  tool_version: string | null
+  integrity_verified: boolean
   payload: Record<string, unknown>
   observed_at: string
 }

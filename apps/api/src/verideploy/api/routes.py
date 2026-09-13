@@ -1,6 +1,8 @@
+import json
+from hashlib import sha256
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from verideploy.api.dependencies import RequestIdentity, require_roles
@@ -13,16 +15,22 @@ from verideploy.schemas import (
     AuditEventRead,
     BackgroundJobRead,
     DecisionRead,
+    EvidenceBundleRead,
     EvidenceCreate,
     EvidenceRead,
     ProjectCreate,
     ProjectRead,
+    ProvenanceReportCreate,
     ReleaseCreate,
     ReleaseDetail,
     ReleaseRead,
     RuleResultRead,
+    SBOMReportCreate,
+    SecretReportCreate,
+    SignatureReportCreate,
     TenantCreate,
     TenantRead,
+    VulnerabilityReportCreate,
     WorkloadCreate,
     WorkloadRead,
 )
@@ -92,6 +100,44 @@ def add_evidence(
     return service.add_evidence(session, identity, release_id, data)
 
 
+@router.post("/releases/{release_id}/evidence/sbom", response_model=EvidenceRead)
+def add_sbom_report(
+    release_id: str, data: SBOMReportCreate, session: DB, identity: ReleaseWriterIdentity
+):
+    return service.add_sbom_report(session, identity, release_id, data)
+
+
+@router.post("/releases/{release_id}/evidence/vulnerabilities", response_model=EvidenceRead)
+def add_vulnerability_report(
+    release_id: str,
+    data: VulnerabilityReportCreate,
+    session: DB,
+    identity: ReleaseWriterIdentity,
+):
+    return service.add_vulnerability_report(session, identity, release_id, data)
+
+
+@router.post("/releases/{release_id}/evidence/secrets", response_model=EvidenceRead)
+def add_secret_report(
+    release_id: str, data: SecretReportCreate, session: DB, identity: ReleaseWriterIdentity
+):
+    return service.add_secret_report(session, identity, release_id, data)
+
+
+@router.post("/releases/{release_id}/evidence/signature", response_model=EvidenceRead)
+def add_signature_report(
+    release_id: str, data: SignatureReportCreate, session: DB, identity: ReleaseWriterIdentity
+):
+    return service.add_signature_report(session, identity, release_id, data)
+
+
+@router.post("/releases/{release_id}/evidence/provenance", response_model=EvidenceRead)
+def add_provenance_report(
+    release_id: str, data: ProvenanceReportCreate, session: DB, identity: ReleaseWriterIdentity
+):
+    return service.add_provenance_report(session, identity, release_id, data)
+
+
 def decision_read(session: Session, decision: Decision) -> DecisionRead:
     rules = list(session.scalars(select(RuleResult).where(RuleResult.decision_id == decision.id)))
     return DecisionRead(
@@ -136,6 +182,52 @@ def release_detail(release_id: str, session: DB, identity: ReaderIdentity):
         evidence=[EvidenceRead.model_validate(item) for item in evidence],
         decisions=[decision_read(session, item) for item in decisions],
     )
+
+
+@router.get("/releases/{release_id}/evidence-bundle", response_model=EvidenceBundleRead)
+def evidence_bundle(release_id: str, session: DB, identity: ReaderIdentity):
+    release = service.get_release(session, identity, release_id)
+    evidence = list(
+        session.scalars(
+            select(Evidence)
+            .where(
+                Evidence.release_id == release.id,
+                Evidence.tenant_id == identity.tenant_id,
+            )
+            .order_by(Evidence.kind)
+        )
+    )
+    decision = session.scalar(
+        select(Decision)
+        .where(
+            Decision.release_id == release.id,
+            Decision.tenant_id == identity.tenant_id,
+            Decision.evidence_revision == release.evidence_revision,
+        )
+        .order_by(Decision.decided_at.desc())
+    )
+    if decision is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "evidence_bundle_not_ready",
+                "message": "Evaluate the current evidence revision before exporting its bundle.",
+            },
+        )
+    release_data = ReleaseRead.model_validate(release)
+    evidence_data = [EvidenceRead.model_validate(item) for item in evidence]
+    decision_data = decision_read(session, decision)
+    decision_data.rule_results.sort(key=lambda rule: rule.rule_id)
+    canonical = {
+        "bundle_version": "1",
+        "release": release_data.model_dump(mode="json"),
+        "evidence": [item.model_dump(mode="json") for item in evidence_data],
+        "decision": decision_data.model_dump(mode="json"),
+    }
+    bundle_hash = sha256(
+        json.dumps(canonical, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode()
+    ).hexdigest()
+    return EvidenceBundleRead(**canonical, bundle_hash=bundle_hash)
 
 
 @router.get("/releases", response_model=list[ReleaseRead])

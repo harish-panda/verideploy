@@ -1122,6 +1122,16 @@ main#main-content {
   white-space: nowrap;
 }
 
+.integrity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  color: var(--success);
+  font-size: 0.68rem;
+  font-weight: 750;
+}
+
 .evidence-card small {
   display: flex;
   align-items: center;

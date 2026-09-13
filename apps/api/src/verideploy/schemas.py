@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -81,6 +81,7 @@ class EvidenceCreate(BaseModel):
             EvidenceKind.VULNERABILITY_SCAN: {"critical": int, "high": int},
             EvidenceKind.SECRET_SCAN: {"findings": int},
             EvidenceKind.SIGNATURE: {"verified": bool},
+            EvidenceKind.PROVENANCE: {"verified": bool, "builder_id": str},
         }
         for field_name, expected_type in required_fields[self.kind].items():
             value = self.payload.get(field_name)
@@ -93,6 +94,74 @@ class EvidenceCreate(BaseModel):
         return self
 
 
+class SBOMReportCreate(BaseModel):
+    subject_digest: str
+    report_format: Literal["cyclonedx-json"] = "cyclonedx-json"
+    report: dict[str, Any]
+
+    @field_validator("subject_digest")
+    @classmethod
+    def subject_must_be_immutable(cls, value: str) -> str:
+        if not value.startswith("sha256:") or len(value) != 71:
+            raise ValueError("subject_digest must be a sha256 digest")
+        return value
+
+
+class ScannerReportCreate(BaseModel):
+    subject_digest: str
+    tool_version: str = Field(min_length=1, max_length=80)
+    report: Any
+
+    @field_validator("subject_digest")
+    @classmethod
+    def subject_must_be_immutable(cls, value: str) -> str:
+        if not value.startswith("sha256:") or len(value) != 71:
+            raise ValueError("subject_digest must be a sha256 digest")
+        return value
+
+
+class VulnerabilityReportCreate(ScannerReportCreate):
+    report_format: Literal["trivy-json"] = "trivy-json"
+    report: dict[str, Any]
+
+
+class SecretReportCreate(ScannerReportCreate):
+    report_format: Literal["gitleaks-json"] = "gitleaks-json"
+    report: list[dict[str, Any]]
+
+
+class SignatureReportCreate(ScannerReportCreate):
+    report_format: Literal["cosign-verify-json"] = "cosign-verify-json"
+    verified: bool
+    report: list[dict[str, Any]] = Field(default_factory=list)
+    failure_reason: (
+        Literal["no_matching_signature", "identity_mismatch", "verification_error"] | None
+    ) = None
+
+    @model_validator(mode="after")
+    def verification_result_is_complete(self):
+        if self.verified and not self.report:
+            raise ValueError("a successful Cosign verification requires a report")
+        if not self.verified and self.failure_reason is None:
+            raise ValueError("a failed Cosign verification requires failure_reason")
+        return self
+
+
+class ProvenanceReportCreate(ScannerReportCreate):
+    report_format: Literal["slsa-provenance-v1"] = "slsa-provenance-v1"
+    verified: bool
+    report: dict[str, Any]
+    failure_reason: (
+        Literal["missing_provenance", "subject_mismatch", "verification_error"] | None
+    ) = None
+
+    @model_validator(mode="after")
+    def verification_result_is_complete(self):
+        if not self.verified and self.failure_reason is None:
+            raise ValueError("a failed provenance verification requires failure_reason")
+        return self
+
+
 class EvidenceRead(ORMModel):
     id: str
     release_id: str
@@ -100,6 +169,11 @@ class EvidenceRead(ORMModel):
     status: str
     source: str
     content_hash: str
+    subject_digest: str | None
+    report_format: str | None
+    schema_version: str | None
+    tool_version: str | None
+    integrity_verified: bool
     payload: dict[str, Any]
     observed_at: datetime
 
@@ -138,6 +212,14 @@ class ReleaseRead(ORMModel):
 class ReleaseDetail(ReleaseRead):
     evidence: list[EvidenceRead]
     decisions: list[DecisionRead]
+
+
+class EvidenceBundleRead(BaseModel):
+    bundle_version: Literal["1"] = "1"
+    release: ReleaseRead
+    evidence: list[EvidenceRead]
+    decision: DecisionRead
+    bundle_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class AuditEventRead(ORMModel):

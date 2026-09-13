@@ -66,3 +66,29 @@ jobs:
       - run: npm run lint
       - run: npm run test
       - run: npm run build
+
+  supply-chain-contract:
+    name: Supply-chain evidence contract
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install API test dependencies
+        run: python -m pip install -e '.[dev]'
+
+      - name: Build release candidate image
+        run: docker build --tag verideploy-api:ci .
+
+      - name: Verify immutable image identity
+        run: docker image inspect verideploy-api:ci --format '{{.Id}}' | grep -Eq '^sha256:[0-9a-f]{64}$'
+
+      - name: Run Phase 2 scanner and policy contract tests
+        run: >-
+          pytest apps/api/tests/test_supply_chain_sbom.py
+          apps/api/tests/test_supply_chain_reports.py
+          --cov=verideploy --cov-report=term-missing

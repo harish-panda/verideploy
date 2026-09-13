@@ -188,7 +188,7 @@ function App() {
             </section>
           </section>
           <section className="scenario-panel panel" aria-labelledby="demo-title">
-            <div><p className="eyebrow">Presentation lab</p><h2 id="demo-title">Run a complete release-safety scenario</h2><p>Create an immutable release, submit four evidence signals, evaluate policy in a background job, and retain the audit proof.</p></div>
+            <div><p className="eyebrow">Presentation lab</p><h2 id="demo-title">Run a complete release-safety scenario</h2><p>Create an immutable release, normalize five supply-chain reports, evaluate policy in a background job, and retain tamper-evident proof.</p></div>
             <div className="scenario-actions">
               <button className="button button--primary" disabled={scenario !== null} onClick={() => void launch('safe')}>
                 {scenario === 'safe' ? <LoaderCircle className="spin" /> : <ShieldCheck />} Run safe release

@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from verideploy.database import Base
 
@@ -72,6 +72,11 @@ class Evidence(Base):
     status: Mapped[str] = mapped_column(String(20))
     source: Mapped[str] = mapped_column(String(120))
     content_hash: Mapped[str] = mapped_column(String(64))
+    subject_digest: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    report_format: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    schema_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    tool_version: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    integrity_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -81,7 +86,7 @@ class Decision(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
     release_id: Mapped[str] = mapped_column(ForeignKey("releases.id"), index=True)
-    policy_version: Mapped[str] = mapped_column(String(30), default="phase1-v1")
+    policy_version: Mapped[str] = mapped_column(String(30), default="phase2-v1")
     evidence_revision: Mapped[int] = mapped_column(Integer)
     outcome: Mapped[str] = mapped_column(String(20))
     summary: Mapped[str] = mapped_column(String(500))

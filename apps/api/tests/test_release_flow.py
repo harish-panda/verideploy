@@ -1,17 +1,9 @@
-from conftest import upload_evidence
+from conftest import upload_evidence, upload_supply_chain_evidence
 
 
 def all_safe_evidence(client, headers, release_id, high=0):
-    upload_evidence(client, headers, release_id, "sbom", {"components": 12})
-    upload_evidence(
-        client,
-        headers,
-        release_id,
-        "vulnerability_scan",
-        {"critical": 0, "high": high},
-    )
-    upload_evidence(client, headers, release_id, "secret_scan", {"findings": 0})
-    upload_evidence(client, headers, release_id, "signature", {"verified": True})
+    release = client.get(f"/api/v1/releases/{release_id}", headers=headers).json()
+    upload_supply_chain_evidence(client, headers, release, high=high)
 
 
 def test_safe_release_is_approved_with_explainable_rules(client, headers, release):
@@ -25,8 +17,8 @@ def test_safe_release_is_approved_with_explainable_rules(client, headers, releas
     assert all(rule["outcome"] == "pass" for rule in decision["rule_results"])
     detail = client.get(f"/api/v1/releases/{release['id']}", headers=headers).json()
     assert detail["state"] == "approved"
-    assert len(detail["evidence"]) == 4
-    assert detail["decisions"][0]["policy_version"] == "phase1-v1"
+    assert len(detail["evidence"]) == 5
+    assert detail["decisions"][0]["policy_version"] == "phase2-v1"
 
 
 def test_critical_vulnerability_blocks_release(client, headers, release):
@@ -81,7 +73,7 @@ def test_repeated_evaluation_reuses_decision_for_same_evidence(client, headers, 
     detail = client.get(f"/api/v1/releases/{release['id']}", headers=headers).json()
 
     assert second["id"] == first["id"]
-    assert second["evidence_revision"] == 4
+    assert second["evidence_revision"] == 5
     assert len(detail["decisions"]) == 1
 
 
@@ -100,9 +92,9 @@ def test_new_evidence_invalidates_decision_and_requires_reevaluation(client, hea
     second = client.post(f"/api/v1/releases/{release['id']}/evaluate", headers=headers).json()
 
     assert invalidated["state"] == "evidence_pending"
-    assert invalidated["evidence_revision"] == 5
+    assert invalidated["evidence_revision"] == 6
     assert second["id"] != first["id"]
-    assert second["evidence_revision"] == 5
+    assert second["evidence_revision"] == 6
     assert second["outcome"] == "blocked"
     actions = {
         event["action"] for event in client.get("/api/v1/audit-events", headers=headers).json()

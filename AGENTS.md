@@ -8,7 +8,7 @@ The primary personal outcome is that Harish can explain, modify, operate and def
 
 ## Current Stage
 
-**Phase 0 is complete. Phase 1 — Core Release-Safety Vertical Slice is active and authorized.** Keep work inside the Phase 1 acceptance criteria until its exit gate is demonstrated.
+**Phase 0 is complete. Phase 1 is complete. Phase 2 — Supply-Chain Security Evidence is active and authorized.** Keep work inside the Phase 2 acceptance criteria until its exit gate is demonstrated.
 
 ## Read Before Working
 

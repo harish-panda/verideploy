@@ -1,0 +1,7 @@
+# Keep generated SBOMs focused on the release artifact rather than local tooling.
+exclude:
+  - "**/.git/**"
+  - "**/.venv/**"
+  - "**/node_modules/**"
+  - "**/dist/**"
+  - "**/artifacts/**"
