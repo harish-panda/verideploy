@@ -102,4 +102,5 @@ On 2026-09-14, the explicitly requested runnable agent and MCP extension passed 
 proof: 133 API tests, 2 skipped, 96 percent coverage across 1,972 statements, 6 portal tests,
 5 live browser scenarios and three Kubernetes workload Deployments at `1/1`. The agent
 negotiated MCP `2026-07-28` and proved both safe and blocked read-only tool calls. See
-`THREE-WORKLOAD-PROOF.md` for the exact runtime boundary.
+`THREE-WORKLOAD-PROOF.md` for the exact runtime boundary. The expanded proof was rerun
+successfully against implementation commit `fa69a18bbe2f73298839738bef9ff1da23e4f0ae`.

@@ -1,6 +1,7 @@
 # Three-Workload Runtime Proof
 
 **Date:** 2026-09-14
+**Tested implementation:** `fa69a18bbe2f73298839738bef9ff1da23e4f0ae`
 
 ## Verified Processes
 
