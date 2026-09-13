@@ -9,7 +9,14 @@ from verideploy.api.dependencies import RequestIdentity, require_roles
 from verideploy.database import get_session
 from verideploy.domain import service
 from verideploy.domain.enums import Role
-from verideploy.domain.models import AuditEvent, Decision, Deployment, Evidence, RuleResult
+from verideploy.domain.models import (
+    AuditEvent,
+    Decision,
+    Deployment,
+    Evidence,
+    ProgressiveRollout,
+    RuleResult,
+)
 from verideploy.jobs import run_evaluation_job
 from verideploy.schemas import (
     AuditEventRead,
@@ -23,12 +30,20 @@ from verideploy.schemas import (
     EvidenceBundleRead,
     EvidenceCreate,
     EvidenceRead,
+    ProgressiveRolloutCreate,
+    ProgressiveRolloutDetail,
+    ProgressiveRolloutRead,
     ProjectCreate,
     ProjectRead,
     ProvenanceReportCreate,
     ReleaseCreate,
     ReleaseDetail,
     ReleaseRead,
+    RolloutActionCreate,
+    RolloutAnalysisCreate,
+    RolloutAnalysisRead,
+    RolloutApprovalCreate,
+    RolloutEventRead,
     RuleResultRead,
     SBOMReportCreate,
     SecretReportCreate,
@@ -65,6 +80,10 @@ DeploymentWriterIdentity = Annotated[
     Depends(
         require_roles(Role.PLATFORM_ADMIN, Role.TENANT_ADMIN, Role.DEVELOPER, Role.CI_IDENTITY)
     ),
+]
+RolloutApproverIdentity = Annotated[
+    RequestIdentity,
+    Depends(require_roles(Role.PLATFORM_ADMIN, Role.TENANT_ADMIN, Role.APPROVER)),
 ]
 
 
@@ -198,11 +217,27 @@ def release_detail(release_id: str, session: DB, identity: ReaderIdentity):
             .order_by(Deployment.created_at.desc())
         )
     )
+    deployment_ids = [item.id for item in deployments]
+    rollouts = (
+        list(
+            session.scalars(
+                select(ProgressiveRollout)
+                .where(
+                    ProgressiveRollout.deployment_id.in_(deployment_ids),
+                    ProgressiveRollout.tenant_id == identity.tenant_id,
+                )
+                .order_by(ProgressiveRollout.created_at.desc())
+            )
+        )
+        if deployment_ids
+        else []
+    )
     return ReleaseDetail(
         **ReleaseRead.model_validate(release).model_dump(),
         evidence=[EvidenceRead.model_validate(item) for item in evidence],
         decisions=[decision_read(session, item) for item in decisions],
         deployments=[DeploymentRead.model_validate(item) for item in deployments],
+        rollouts=[ProgressiveRolloutRead.model_validate(item) for item in rollouts],
     )
 
 
@@ -263,6 +298,75 @@ def deployment_verifications(deployment_id: str, session: DB, identity: ReaderId
         DeploymentVerificationRead.model_validate(item)
         for item in service.list_deployment_verifications(session, identity, deployment_id)
     ]
+
+
+def progressive_rollout_detail_read(
+    session: Session, identity: RequestIdentity, rollout: ProgressiveRollout
+) -> ProgressiveRolloutDetail:
+    return ProgressiveRolloutDetail(
+        **ProgressiveRolloutRead.model_validate(rollout).model_dump(),
+        analyses=[
+            RolloutAnalysisRead.model_validate(item)
+            for item in service.list_rollout_analyses(session, identity, rollout.id)
+        ],
+        events=[
+            RolloutEventRead.model_validate(item)
+            for item in service.list_rollout_events(session, identity, rollout.id)
+        ],
+    )
+
+
+@router.post(
+    "/deployments/{deployment_id}/rollouts",
+    response_model=ProgressiveRolloutRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_progressive_rollout(
+    deployment_id: str,
+    data: ProgressiveRolloutCreate,
+    session: DB,
+    identity: DeploymentWriterIdentity,
+):
+    return service.create_progressive_rollout(session, identity, deployment_id, data)
+
+
+@router.get("/rollouts/{rollout_id}", response_model=ProgressiveRolloutDetail)
+def progressive_rollout_detail(rollout_id: str, session: DB, identity: ReaderIdentity):
+    rollout = service.get_progressive_rollout(session, identity, rollout_id)
+    return progressive_rollout_detail_read(session, identity, rollout)
+
+
+@router.post("/rollouts/{rollout_id}/analyses", response_model=ProgressiveRolloutDetail)
+def analyze_progressive_rollout(
+    rollout_id: str,
+    data: RolloutAnalysisCreate,
+    session: DB,
+    identity: DeploymentWriterIdentity,
+):
+    rollout = service.record_rollout_analysis(session, identity, rollout_id, data)
+    return progressive_rollout_detail_read(session, identity, rollout)
+
+
+@router.post("/rollouts/{rollout_id}/actions", response_model=ProgressiveRolloutDetail)
+def act_on_progressive_rollout(
+    rollout_id: str,
+    data: RolloutActionCreate,
+    session: DB,
+    identity: DeploymentWriterIdentity,
+):
+    rollout = service.act_on_progressive_rollout(session, identity, rollout_id, data)
+    return progressive_rollout_detail_read(session, identity, rollout)
+
+
+@router.post("/rollouts/{rollout_id}/approve", response_model=ProgressiveRolloutDetail)
+def approve_progressive_rollout(
+    rollout_id: str,
+    data: RolloutApprovalCreate,
+    session: DB,
+    identity: RolloutApproverIdentity,
+):
+    rollout = service.approve_progressive_rollout(session, identity, rollout_id, data.reason)
+    return progressive_rollout_detail_read(session, identity, rollout)
 
 
 @router.get("/releases/{release_id}/evidence-bundle", response_model=EvidenceBundleRead)

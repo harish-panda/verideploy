@@ -213,6 +213,7 @@ class ReleaseDetail(ReleaseRead):
     evidence: list[EvidenceRead]
     decisions: list[DecisionRead]
     deployments: list["DeploymentRead"] = Field(default_factory=list)
+    rollouts: list["ProgressiveRolloutRead"] = Field(default_factory=list)
 
 
 class EvidenceBundleRead(BaseModel):
@@ -226,7 +227,7 @@ class EvidenceBundleRead(BaseModel):
 class DeploymentCreate(BaseModel):
     environment: str = Field(pattern=r"^[a-z][a-z0-9-]{1,39}$")
     namespace: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9-]{1,62}$")
-    strategy: Literal["rolling"] = "rolling"
+    strategy: Literal["rolling", "canary", "blue_green"] = "rolling"
     replicas: int = Field(default=1, ge=1, le=5)
 
 
@@ -282,6 +283,95 @@ class DeploymentRead(ORMModel):
 
 class DeploymentDetail(DeploymentRead):
     verifications: list[DeploymentVerificationRead]
+
+
+class RolloutThresholds(BaseModel):
+    max_error_rate_percent: float = Field(default=1.0, ge=0, le=100)
+    max_p95_latency_ms: float = Field(default=500.0, gt=0, le=120_000)
+    min_availability_percent: float = Field(default=99.0, ge=0, le=100)
+    min_sample_count: int = Field(default=100, ge=1, le=1_000_000)
+
+
+class ProgressiveRolloutCreate(BaseModel):
+    stable_digest: str
+    auto_promote: bool = True
+    requires_manual_approval: bool = False
+    thresholds: RolloutThresholds = Field(default_factory=RolloutThresholds)
+
+    @field_validator("stable_digest")
+    @classmethod
+    def stable_digest_must_be_immutable(cls, value: str) -> str:
+        if not value.startswith("sha256:") or len(value) != 71:
+            raise ValueError("stable_digest must be a sha256 digest")
+        return value
+
+
+class RolloutAnalysisCreate(BaseModel):
+    source: str = Field(min_length=2, max_length=120)
+    error_rate_percent: float = Field(ge=0, le=100)
+    p95_latency_ms: float = Field(ge=0, le=120_000)
+    availability_percent: float = Field(ge=0, le=100)
+    sample_count: int = Field(ge=0, le=1_000_000)
+
+
+class RolloutActionCreate(BaseModel):
+    action: Literal["pause", "resume", "abort", "rollback"]
+    reason: str = Field(min_length=5, max_length=500)
+
+
+class RolloutApprovalCreate(BaseModel):
+    reason: str = Field(min_length=5, max_length=500)
+
+
+class RolloutAnalysisRead(ORMModel):
+    id: str
+    rollout_id: str
+    source: str
+    error_rate_percent: float
+    p95_latency_ms: float
+    availability_percent: float
+    sample_count: int
+    passed: bool
+    failed_checks: list[str]
+    observed_at: datetime
+
+
+class RolloutEventRead(ORMModel):
+    id: str
+    rollout_id: str
+    action: str
+    from_state: str | None
+    to_state: str
+    actor_id: str
+    reason: str
+    details: dict[str, Any]
+    occurred_at: datetime
+
+
+class ProgressiveRolloutRead(ORMModel):
+    id: str
+    tenant_id: str
+    deployment_id: str
+    strategy: str
+    state: str
+    current_step: str
+    traffic_weight: int
+    stable_digest: str
+    candidate_digest: str
+    auto_promote: bool
+    requires_approval: bool
+    approved_by: str | None
+    thresholds: dict[str, Any]
+    last_decision: str | None
+    decision_reason: str | None
+    created_at: datetime
+    updated_at: datetime
+    finished_at: datetime | None
+
+
+class ProgressiveRolloutDetail(ProgressiveRolloutRead):
+    analyses: list[RolloutAnalysisRead]
+    events: list[RolloutEventRead]
 
 
 class AuditEventRead(ORMModel):

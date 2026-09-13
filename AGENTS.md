@@ -8,7 +8,7 @@ The primary personal outcome is that Harish can explain, modify, operate and def
 
 ## Current Stage
 
-**Phase 0, Phase 1 and Phase 2 are complete. Phase 3 — Local Cloud-Native Delivery is active and authorized.** Keep work inside the Phase 3 acceptance criteria until its exit gate is demonstrated.
+**Phase 0 through Phase 4 engineering are complete. Phase 4 learning review is active; Phase 5 is not yet authorized.** Keep new work inside explanation, proof-retention and defect-fix scope until the next phase is explicitly started.
 
 ## Read Before Working
 

@@ -1,0 +1,59 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: verideploy-canary
+  namespace: verideploy-local
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  rollbackWindow:
+    revisions: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: verideploy-canary
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: verideploy-canary
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: api
+          image: verideploy-api:local
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: VERIDEPLOY_DATABASE_URL
+              value: sqlite:////tmp/verideploy.db
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 192Mi
+  strategy:
+    canary:
+      stableService: verideploy-canary-stable
+      canaryService: verideploy-canary-preview
+      steps:
+        - setWeight: 10
+        - pause:
+            duration: 30s
+        - analysis:
+            templates:
+              - templateName: verideploy-slo
+            args:
+              - name: service-name
+                value: verideploy-canary
+        - setWeight: 50
+        - pause: {}
+        - setWeight: 100

@@ -13,6 +13,7 @@ from verideploy.domain.enums import (
     DeploymentHealthStatus,
     DeploymentState,
     DeploymentSyncStatus,
+    ProgressiveRolloutState,
     ReleaseState,
 )
 from verideploy.domain.lifecycle import transition
@@ -24,8 +25,11 @@ from verideploy.domain.models import (
     DeploymentVerification,
     Evidence,
     IdempotencyRecord,
+    ProgressiveRollout,
     Project,
     Release,
+    RolloutAnalysis,
+    RolloutEvent,
     RuleResult,
     Tenant,
     Workload,
@@ -36,9 +40,12 @@ from verideploy.schemas import (
     DeploymentCreate,
     DeploymentVerificationCreate,
     EvidenceCreate,
+    ProgressiveRolloutCreate,
     ProjectCreate,
     ProvenanceReportCreate,
     ReleaseCreate,
+    RolloutActionCreate,
+    RolloutAnalysisCreate,
     SBOMReportCreate,
     SecretReportCreate,
     SignatureReportCreate,
@@ -573,42 +580,72 @@ def _desired_manifest(
     release: Release,
     namespace: str,
     replicas: int,
+    strategy: str,
 ) -> dict:
     name = _deployment_slug(workload.name)
     labels = {"app.kubernetes.io/name": name, "app.kubernetes.io/managed-by": "verideploy"}
-    return {
-        "apiVersion": "apps/v1",
-        "kind": "Deployment",
+    pod_template = {
+        "metadata": {"labels": labels},
+        "spec": {
+            "containers": [
+                {
+                    "name": name,
+                    "image": f"verideploy-api@{release.artifact_digest}",
+                    "ports": [{"name": "http", "containerPort": 8000}],
+                    "resources": {
+                        "requests": {"cpu": "50m", "memory": "96Mi"},
+                        "limits": {"cpu": "250m", "memory": "256Mi"},
+                    },
+                    "readinessProbe": {"httpGet": {"path": "/health/ready", "port": "http"}},
+                    "livenessProbe": {"httpGet": {"path": "/health/live", "port": "http"}},
+                }
+            ]
+        },
+    }
+    manifest = {
+        "apiVersion": "apps/v1" if strategy == "rolling" else "argoproj.io/v1alpha1",
+        "kind": "Deployment" if strategy == "rolling" else "Rollout",
         "metadata": {"name": name, "namespace": namespace, "labels": labels},
         "spec": {
             "replicas": replicas,
-            "strategy": {
-                "type": "RollingUpdate",
-                "rollingUpdate": {"maxUnavailable": 0, "maxSurge": 1},
-            },
             "selector": {"matchLabels": {"app.kubernetes.io/name": name}},
-            "template": {
-                "metadata": {"labels": labels},
-                "spec": {
-                    "containers": [
-                        {
-                            "name": name,
-                            "image": f"verideploy-api@{release.artifact_digest}",
-                            "ports": [{"name": "http", "containerPort": 8000}],
-                            "resources": {
-                                "requests": {"cpu": "50m", "memory": "96Mi"},
-                                "limits": {"cpu": "250m", "memory": "256Mi"},
-                            },
-                            "readinessProbe": {
-                                "httpGet": {"path": "/health/ready", "port": "http"}
-                            },
-                            "livenessProbe": {"httpGet": {"path": "/health/live", "port": "http"}},
-                        }
-                    ]
-                },
-            },
+            "template": pod_template,
+            "revisionHistoryLimit": 5,
+            "rollbackWindow": {"revisions": 3},
         },
     }
+    if strategy == "rolling":
+        manifest["spec"].pop("rollbackWindow")
+        manifest["spec"]["strategy"] = {
+            "type": "RollingUpdate",
+            "rollingUpdate": {"maxUnavailable": 0, "maxSurge": 1},
+        }
+    elif strategy == "canary":
+        manifest["spec"]["strategy"] = {
+            "canary": {
+                "stableService": f"{name}-stable",
+                "canaryService": f"{name}-canary",
+                "steps": [
+                    {"setWeight": 10},
+                    {"pause": {"duration": "30s"}},
+                    {"analysis": {"templates": [{"templateName": "verideploy-slo"}]}},
+                    {"setWeight": 50},
+                    {"pause": {}},
+                    {"setWeight": 100},
+                ],
+            }
+        }
+    else:
+        manifest["spec"]["strategy"] = {
+            "blueGreen": {
+                "activeService": f"{name}-active",
+                "previewService": f"{name}-preview",
+                "autoPromotionEnabled": False,
+                "scaleDownDelaySeconds": 30,
+                "prePromotionAnalysis": {"templates": [{"templateName": "verideploy-slo"}]},
+            }
+        }
+    return manifest
 
 
 def _deployment_detail_hash(manifest: dict, release: Release, environment: str) -> str:
@@ -690,6 +727,7 @@ def create_deployment(
         release=release,
         namespace=namespace,
         replicas=data.replicas,
+        strategy=data.strategy,
     )
     deployment = Deployment(
         tenant_id=identity.tenant_id,
@@ -838,6 +876,388 @@ def list_deployment_verifications(
             .order_by(DeploymentVerification.checked_at.asc())
         )
     )
+
+
+def _record_rollout_event(
+    session: Session,
+    identity: RequestIdentity,
+    rollout: ProgressiveRollout,
+    *,
+    action: str,
+    from_state: str | None,
+    reason: str,
+    details: dict | None = None,
+) -> None:
+    session.add(
+        RolloutEvent(
+            tenant_id=identity.tenant_id,
+            rollout_id=rollout.id,
+            action=action,
+            from_state=from_state,
+            to_state=rollout.state,
+            actor_id=identity.actor_id,
+            reason=reason,
+            details=details or {},
+        )
+    )
+
+
+def get_progressive_rollout(
+    session: Session, identity: RequestIdentity, rollout_id: str
+) -> ProgressiveRollout:
+    rollout = session.scalar(
+        select(ProgressiveRollout).where(
+            ProgressiveRollout.id == rollout_id,
+            ProgressiveRollout.tenant_id == identity.tenant_id,
+        )
+    )
+    if rollout is None:
+        raise not_found("Progressive rollout")
+    return rollout
+
+
+def create_progressive_rollout(
+    session: Session,
+    identity: RequestIdentity,
+    deployment_id: str,
+    data: ProgressiveRolloutCreate,
+) -> ProgressiveRollout:
+    deployment = get_deployment(session, identity, deployment_id)
+    release = get_release(session, identity, deployment.release_id)
+    _current_approved_decision(session, identity, release)
+    if deployment.strategy not in {"canary", "blue_green"}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "progressive_strategy_required",
+                "message": "Create a canary or blue-green deployment before starting a rollout.",
+            },
+        )
+    if (
+        deployment.sync_status != DeploymentSyncStatus.SYNCED.value
+        or deployment.health_status != DeploymentHealthStatus.HEALTHY.value
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "deployment_not_verified",
+                "message": "Synchronize and verify the candidate before progressive delivery.",
+            },
+        )
+    if data.stable_digest == deployment.desired_digest:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "stable_candidate_digest_match",
+                "message": "Stable and candidate digests must identify different artifacts.",
+            },
+        )
+    existing = session.scalar(
+        select(ProgressiveRollout).where(
+            ProgressiveRollout.deployment_id == deployment.id,
+            ProgressiveRollout.tenant_id == identity.tenant_id,
+        )
+    )
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "rollout_already_exists",
+                "message": "This deployment already has a progressive rollout.",
+            },
+        )
+    requires_approval = data.requires_manual_approval or not data.auto_promote
+    rollout = ProgressiveRollout(
+        tenant_id=identity.tenant_id,
+        deployment_id=deployment.id,
+        strategy=deployment.strategy,
+        state=ProgressiveRolloutState.PROGRESSING.value,
+        current_step="initial_traffic" if deployment.strategy == "canary" else "preview",
+        traffic_weight=10 if deployment.strategy == "canary" else 0,
+        stable_digest=data.stable_digest,
+        candidate_digest=deployment.desired_digest,
+        auto_promote=data.auto_promote,
+        requires_approval=requires_approval,
+        thresholds=data.thresholds.model_dump(),
+    )
+    deployment.state = DeploymentState.VERIFYING.value
+    session.add(rollout)
+    session.flush()
+    _record_rollout_event(
+        session,
+        identity,
+        rollout,
+        action="started",
+        from_state=None,
+        reason="Progressive delivery started for the verified candidate.",
+        details={
+            "strategy": rollout.strategy,
+            "traffic_weight": rollout.traffic_weight,
+            "thresholds": rollout.thresholds,
+        },
+    )
+    audit(
+        session,
+        identity,
+        "rollout.started",
+        rollout,
+        {"deployment_id": deployment.id, "strategy": rollout.strategy},
+    )
+    session.commit()
+    session.refresh(rollout)
+    return rollout
+
+
+def list_rollout_analyses(
+    session: Session, identity: RequestIdentity, rollout_id: str
+) -> list[RolloutAnalysis]:
+    get_progressive_rollout(session, identity, rollout_id)
+    return list(
+        session.scalars(
+            select(RolloutAnalysis)
+            .where(
+                RolloutAnalysis.rollout_id == rollout_id,
+                RolloutAnalysis.tenant_id == identity.tenant_id,
+            )
+            .order_by(RolloutAnalysis.observed_at.asc())
+        )
+    )
+
+
+def list_rollout_events(
+    session: Session, identity: RequestIdentity, rollout_id: str
+) -> list[RolloutEvent]:
+    get_progressive_rollout(session, identity, rollout_id)
+    return list(
+        session.scalars(
+            select(RolloutEvent)
+            .where(
+                RolloutEvent.rollout_id == rollout_id,
+                RolloutEvent.tenant_id == identity.tenant_id,
+            )
+            .order_by(RolloutEvent.occurred_at.asc())
+        )
+    )
+
+
+def record_rollout_analysis(
+    session: Session,
+    identity: RequestIdentity,
+    rollout_id: str,
+    data: RolloutAnalysisCreate,
+) -> ProgressiveRollout:
+    rollout = get_progressive_rollout(session, identity, rollout_id)
+    if rollout.state != ProgressiveRolloutState.PROGRESSING.value:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "rollout_not_progressing",
+                "message": "Metric analysis is accepted only while a rollout is progressing.",
+            },
+        )
+    thresholds = rollout.thresholds
+    failed_checks = []
+    if data.error_rate_percent > thresholds["max_error_rate_percent"]:
+        failed_checks.append("error_rate")
+    if data.p95_latency_ms > thresholds["max_p95_latency_ms"]:
+        failed_checks.append("p95_latency")
+    if data.availability_percent < thresholds["min_availability_percent"]:
+        failed_checks.append("availability")
+    if data.sample_count < thresholds["min_sample_count"]:
+        failed_checks.append("sample_count")
+    passed = not failed_checks
+    analysis = RolloutAnalysis(
+        tenant_id=identity.tenant_id,
+        rollout_id=rollout.id,
+        source=data.source,
+        error_rate_percent=data.error_rate_percent,
+        p95_latency_ms=data.p95_latency_ms,
+        availability_percent=data.availability_percent,
+        sample_count=data.sample_count,
+        passed=passed,
+        failed_checks=failed_checks,
+    )
+    session.add(analysis)
+    deployment = get_deployment(session, identity, rollout.deployment_id)
+    previous_state = rollout.state
+    if not passed:
+        rollout.state = ProgressiveRolloutState.ABORTED.value
+        rollout.current_step = "stable_restored"
+        rollout.traffic_weight = 0
+        rollout.last_decision = "abort"
+        rollout.decision_reason = "Runtime thresholds failed: " + ", ".join(failed_checks)
+        rollout.finished_at = now()
+        deployment.state = DeploymentState.DEGRADED.value
+        deployment.health_status = DeploymentHealthStatus.DEGRADED.value
+    elif rollout.requires_approval:
+        rollout.state = ProgressiveRolloutState.AWAITING_APPROVAL.value
+        rollout.current_step = "manual_approval"
+        rollout.traffic_weight = 50 if rollout.strategy == "canary" else 0
+        rollout.last_decision = "pause"
+        rollout.decision_reason = "Runtime thresholds passed; manual approval is required."
+    else:
+        rollout.state = ProgressiveRolloutState.PROMOTED.value
+        rollout.current_step = "completed"
+        rollout.traffic_weight = 100
+        rollout.last_decision = "promote"
+        rollout.decision_reason = "All runtime thresholds passed."
+        rollout.finished_at = now()
+        deployment.state = DeploymentState.HEALTHY.value
+        deployment.health_status = DeploymentHealthStatus.HEALTHY.value
+    rollout.updated_at = now()
+    session.flush()
+    _record_rollout_event(
+        session,
+        identity,
+        rollout,
+        action="analysis_passed" if passed else "analysis_failed",
+        from_state=previous_state,
+        reason=rollout.decision_reason,
+        details={
+            "analysis_id": analysis.id,
+            "failed_checks": failed_checks,
+            "traffic_weight": rollout.traffic_weight,
+        },
+    )
+    audit(
+        session,
+        identity,
+        "rollout.analyzed",
+        rollout,
+        {"passed": passed, "failed_checks": failed_checks, "source": data.source},
+    )
+    session.commit()
+    session.refresh(rollout)
+    return rollout
+
+
+def approve_progressive_rollout(
+    session: Session,
+    identity: RequestIdentity,
+    rollout_id: str,
+    reason: str,
+) -> ProgressiveRollout:
+    rollout = get_progressive_rollout(session, identity, rollout_id)
+    if rollout.state != ProgressiveRolloutState.AWAITING_APPROVAL.value:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "rollout_not_awaiting_approval",
+                "message": "Only a rollout awaiting approval can be promoted manually.",
+            },
+        )
+    deployment = get_deployment(session, identity, rollout.deployment_id)
+    release = get_release(session, identity, deployment.release_id)
+    if release.created_by == identity.actor_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "separation_of_duties_required",
+                "message": "The release creator cannot approve its production promotion.",
+            },
+        )
+    previous_state = rollout.state
+    rollout.state = ProgressiveRolloutState.PROMOTED.value
+    rollout.current_step = "completed"
+    rollout.traffic_weight = 100
+    rollout.approved_by = identity.actor_id
+    rollout.last_decision = "promote"
+    rollout.decision_reason = reason
+    rollout.updated_at = now()
+    rollout.finished_at = now()
+    deployment.state = DeploymentState.HEALTHY.value
+    deployment.health_status = DeploymentHealthStatus.HEALTHY.value
+    _record_rollout_event(
+        session,
+        identity,
+        rollout,
+        action="approved",
+        from_state=previous_state,
+        reason=reason,
+        details={"traffic_weight": 100},
+    )
+    audit(session, identity, "rollout.approved", rollout, {"approved_by": identity.actor_id})
+    session.commit()
+    session.refresh(rollout)
+    return rollout
+
+
+def act_on_progressive_rollout(
+    session: Session,
+    identity: RequestIdentity,
+    rollout_id: str,
+    data: RolloutActionCreate,
+) -> ProgressiveRollout:
+    rollout = get_progressive_rollout(session, identity, rollout_id)
+    allowed: dict[str, tuple[set[str], str]] = {
+        "pause": (
+            {ProgressiveRolloutState.PROGRESSING.value},
+            ProgressiveRolloutState.PAUSED.value,
+        ),
+        "resume": (
+            {ProgressiveRolloutState.PAUSED.value},
+            ProgressiveRolloutState.PROGRESSING.value,
+        ),
+        "abort": (
+            {
+                ProgressiveRolloutState.PROGRESSING.value,
+                ProgressiveRolloutState.PAUSED.value,
+                ProgressiveRolloutState.AWAITING_APPROVAL.value,
+            },
+            ProgressiveRolloutState.ABORTED.value,
+        ),
+        "rollback": (
+            {
+                ProgressiveRolloutState.PROMOTED.value,
+                ProgressiveRolloutState.ABORTED.value,
+            },
+            ProgressiveRolloutState.ROLLED_BACK.value,
+        ),
+    }
+    sources, target = allowed[data.action]
+    if rollout.state not in sources:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "invalid_rollout_transition",
+                "message": f"Cannot {data.action} a rollout in state {rollout.state}.",
+            },
+        )
+    previous_state = rollout.state
+    rollout.state = target
+    rollout.current_step = {
+        "pause": "operator_pause",
+        "resume": "runtime_analysis",
+        "abort": "stable_restored",
+        "rollback": "stable_restored",
+    }[data.action]
+    if data.action in {"abort", "rollback"}:
+        rollout.traffic_weight = 0
+        rollout.last_decision = data.action
+        rollout.finished_at = now()
+    rollout.decision_reason = data.reason
+    rollout.updated_at = now()
+    deployment = get_deployment(session, identity, rollout.deployment_id)
+    if data.action == "rollback":
+        deployment.state = DeploymentState.ROLLED_BACK.value
+        deployment.health_status = DeploymentHealthStatus.HEALTHY.value
+        deployment.observed_digest = rollout.stable_digest
+    elif data.action == "abort":
+        deployment.state = DeploymentState.DEGRADED.value
+        deployment.health_status = DeploymentHealthStatus.DEGRADED.value
+    _record_rollout_event(
+        session,
+        identity,
+        rollout,
+        action=data.action,
+        from_state=previous_state,
+        reason=data.reason,
+        details={"traffic_weight": rollout.traffic_weight},
+    )
+    audit(session, identity, f"rollout.{data.action}", rollout)
+    session.commit()
+    session.refresh(rollout)
+    return rollout
 
 
 def evaluate_release(session: Session, identity: RequestIdentity, release_id: str) -> Decision:

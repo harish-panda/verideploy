@@ -108,3 +108,15 @@ jobs:
           grep -q 'image: verideploy-api:local' /tmp/verideploy-local.yaml
           grep -q 'type: RollingUpdate' /tmp/verideploy-local.yaml
           grep -q 'kind: PersistentVolumeClaim' /tmp/verideploy-local.yaml
+
+      - name: Render progressive delivery resources
+        run: kubectl kustomize deploy/rollouts > /tmp/verideploy-rollouts.yaml
+
+      - name: Check progressive delivery invariants
+        run: |
+          grep -q 'kind: AnalysisTemplate' /tmp/verideploy-rollouts.yaml
+          grep -q 'kind: Rollout' /tmp/verideploy-rollouts.yaml
+          grep -q 'canary:' /tmp/verideploy-rollouts.yaml
+          grep -q 'blueGreen:' /tmp/verideploy-rollouts.yaml
+          grep -q 'rollbackWindow:' /tmp/verideploy-rollouts.yaml
+          grep -q 'prometheus:' /tmp/verideploy-rollouts.yaml

@@ -652,6 +652,17 @@ main#main-content {
   background: color-mix(in srgb, var(--danger) 88%, var(--canvas));
 }
 
+.button--warning {
+  border-color: color-mix(in srgb, var(--warning) 58%, var(--border));
+  background: var(--warning-surface);
+  color: var(--warning);
+}
+
+.button--warning:hover {
+  border-color: var(--warning);
+  background: color-mix(in srgb, var(--warning-surface) 82%, var(--warning));
+}
+
 .button--wide {
   width: 100%;
   min-height: 52px;
@@ -1066,6 +1077,130 @@ main#main-content {
 
 .delivery-revision code {
   color: var(--text-secondary);
+}
+
+.rollout-summary {
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--surface-quiet), var(--surface-raised));
+}
+
+.rollout-heading,
+.traffic-meter__labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.rollout-heading > div {
+  display: grid;
+  gap: 3px;
+}
+
+.rollout-heading strong {
+  font-size: 1rem;
+}
+
+.rollout-state {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rollout-state--promoted {
+  border-color: color-mix(in srgb, var(--success) 45%, var(--border));
+  background: var(--success-surface);
+  color: var(--success);
+}
+
+.rollout-state--aborted,
+.rollout-state--rolled_back {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  background: var(--danger-surface);
+  color: var(--danger);
+}
+
+.rollout-state--paused,
+.rollout-state--awaiting_approval {
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
+  background: var(--warning-surface);
+  color: var(--warning);
+}
+
+.traffic-meter {
+  margin-top: 17px;
+}
+
+.traffic-meter__labels {
+  margin-bottom: 7px;
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.traffic-meter__track {
+  overflow: hidden;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--blue-surface);
+}
+
+.traffic-meter__track span {
+  display: block;
+  min-width: 3px;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--blue), var(--brand));
+  transition: width 240ms ease;
+}
+
+.rollout-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.rollout-facts > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  align-items: center;
+}
+
+.rollout-facts svg {
+  grid-row: span 2;
+  width: 17px;
+  color: var(--brand);
+}
+
+.rollout-facts span {
+  color: var(--text-tertiary);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+
+.rollout-facts strong {
+  overflow: hidden;
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rollout-reason {
+  margin: 16px 0 0;
+  padding-top: 13px;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.83rem;
 }
 
 .rules {
@@ -1638,8 +1773,14 @@ main#main-content {
 
   .metrics,
   .evidence-grid,
-  .delivery-grid {
+  .delivery-grid,
+  .rollout-facts {
     grid-template-columns: 1fr;
+  }
+
+  .rollout-heading {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .metric {

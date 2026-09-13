@@ -45,7 +45,10 @@ kubectl -n argocd get application verideploy-local
 
 ## Resource profile
 
-The cluster has one control-plane node. The application quota is 500m requested CPU,
-512 MiB requested memory, 1.5 CPU limit, 1 GiB memory limit and eight pods. Argo CD,
+The cluster has one control-plane node. The Phase 4 application quota is 500m requested CPU,
+1 GiB requested memory, 1.5 CPU limit, 2 GiB memory limit and twelve pods. Argo CD,
 Prometheus and other add-ons are optional profiles because running every service
 continuously is unnecessary on an 18 GB laptop.
+
+Phase 4 canary, blue-green, analysis and rollback procedures are in
+`docs/operations/PROGRESSIVE-DELIVERY.md`.

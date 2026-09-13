@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test.skip(!process.env.VERIDEPLOY_LIVE_E2E, 'Set VERIDEPLOY_LIVE_E2E=1 with the API running')
 
-test('runs safe and blocked releases through the real control plane', async ({ page }) => {
+test('runs promoted, aborted, and blocked releases through the real control plane', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: /create demo tenant/i }).click()
   await expect(page.getByRole('heading', { name: 'Ship with evidence, not assumptions.' })).toBeVisible()
@@ -10,7 +10,14 @@ test('runs safe and blocked releases through the real control plane', async ({ p
   await page.getByRole('button', { name: 'Run safe release' }).click()
   await expect(page.getByLabel('Release status: Approved').first()).toBeVisible({ timeout: 15_000 })
   await expect(page.getByText('All mandatory release-safety gates passed.')).toBeVisible()
-  await page.screenshot({ path: '../../docs/evidence/screenshots/phase1-safe-live.png', fullPage: true })
+  await expect(page.getByText('Candidate promoted')).toBeVisible()
+  await expect(page.getByText('100% candidate traffic')).toBeVisible()
+  await page.screenshot({ path: '../../docs/evidence/screenshots/phase4-canary-promoted.png', fullPage: true })
+
+  await page.getByRole('button', { name: 'Prove unsafe canary' }).click()
+  await expect(page.getByText('Candidate stopped safely')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('0% candidate traffic')).toBeVisible()
+  await page.screenshot({ path: '../../docs/evidence/screenshots/phase4-canary-aborted.png', fullPage: true })
 
   await page.getByRole('button', { name: 'Prove blocked release' }).click()
   await expect(page.getByLabel('Release status: Blocked').first()).toBeVisible({ timeout: 15_000 })

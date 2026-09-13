@@ -3,6 +3,7 @@ import type {
   AuditEvent,
   BackgroundJob,
   Deployment,
+  ProgressiveRollout,
   Release,
   ReleaseDetail,
   TenantContext,
@@ -55,7 +56,11 @@ export const listAudit = (context: TenantContext) =>
   request<AuditEvent[]>('/audit-events', {}, context)
 
 export const createDeployment = (context: TenantContext, releaseId: string) =>
-  post<Deployment>(context, `/releases/${releaseId}/deployments`, { environment: 'staging', replicas: 1 })
+  post<Deployment>(context, `/releases/${releaseId}/deployments`, {
+    environment: 'staging',
+    strategy: 'canary',
+    replicas: 2,
+  })
 
 export const syncDeployment = (context: TenantContext, deploymentId: string) =>
   post<Deployment>(context, `/deployments/${deploymentId}/sync`)
@@ -64,11 +69,36 @@ export const verifyDeployment = (context: TenantContext, deployment: Deployment)
   post<Deployment>(context, `/deployments/${deployment.id}/verify`, {
     observed_digest: deployment.desired_digest,
     checks: [
-      { check_name: 'rollout_complete', status: 'pass', observed_value: '1/1', expected_value: '1/1' },
+      { check_name: 'rollout_complete', status: 'pass', observed_value: '2/2', expected_value: '2/2' },
       { check_name: 'readiness', status: 'pass', observed_value: 'ready', expected_value: 'ready' },
       { check_name: 'image_digest', status: 'pass', observed_value: deployment.desired_digest, expected_value: deployment.desired_digest },
       { check_name: 'telemetry', status: 'pass', observed_value: 'scrape_ok', expected_value: 'scrape_ok' },
     ],
+  })
+
+export const createProgressiveRollout = (context: TenantContext, deploymentId: string) =>
+  post<ProgressiveRollout>(context, `/deployments/${deploymentId}/rollouts`, {
+    stable_digest: `sha256:${'0'.repeat(64)}`,
+    auto_promote: true,
+    thresholds: {
+      max_error_rate_percent: 1,
+      max_p95_latency_ms: 500,
+      min_availability_percent: 99,
+      min_sample_count: 100,
+    },
+  })
+
+export const analyzeProgressiveRollout = (
+  context: TenantContext,
+  rolloutId: string,
+  unhealthy = false,
+) =>
+  post<ProgressiveRollout>(context, `/rollouts/${rolloutId}/analyses`, {
+    source: 'prometheus-demo',
+    error_rate_percent: unhealthy ? 8 : 0.2,
+    p95_latency_ms: unhealthy ? 1200 : 180,
+    availability_percent: unhealthy ? 93 : 99.95,
+    sample_count: unhealthy ? 40 : 500,
   })
 
 const post = <T>(context: TenantContext, path: string, body?: unknown, headers?: HeadersInit) =>
@@ -89,17 +119,25 @@ async function pollJob(context: TenantContext, jobId: string): Promise<Backgroun
 
 export async function runScenario(
   context: TenantContext,
-  scenario: 'safe' | 'blocked',
+  scenario: 'safe' | 'blocked' | 'unhealthy',
 ): Promise<ReleaseDetail> {
   const suffix = `${scenario}-${Date.now().toString(36)}`
   const project = await post<{ id: string }>(context, '/projects', {
     slug: suffix,
-    name: scenario === 'safe' ? 'Payments Safe Path' : 'Payments Blocked Path',
+    name: scenario === 'safe'
+      ? 'Payments Safe Path'
+      : scenario === 'unhealthy'
+        ? 'Payments Runtime Failure'
+        : 'Payments Blocked Path',
     repository_url: 'https://github.com/verideploy/demo-service',
   })
   const workload = await post<{ id: string }>(context, '/workloads', {
     project_id: project.id,
-    name: scenario === 'safe' ? 'Checkout API' : 'Checkout API Candidate',
+    name: scenario === 'safe'
+      ? 'Checkout API'
+      : scenario === 'unhealthy'
+        ? 'Checkout API Unhealthy Canary'
+        : 'Checkout API Candidate',
     workload_type: 'application',
     profile: { environment: 'staging' },
   })
@@ -115,8 +153,9 @@ export async function runScenario(
     { 'Idempotency-Key': crypto.randomUUID() },
   )
   const digest = release.artifact_digest
-  const critical = scenario === 'blocked' ? 2 : 0
-  const high = scenario === 'blocked' ? 3 : 0
+  const securityBlocked = scenario === 'blocked'
+  const critical = securityBlocked ? 2 : 0
+  const high = securityBlocked ? 3 : 0
   const vulnerabilities = [
     ...Array.from({ length: critical }, (_, index) => ({
       VulnerabilityID: `CVE-2026-CRITICAL-${index}`,
@@ -157,11 +196,11 @@ export async function runScenario(
   await post(context, `/releases/${release.id}/evidence/secrets`, {
     subject_digest: digest,
     tool_version: '8.30.0-demo',
-    report: scenario === 'blocked'
+    report: securityBlocked
       ? [{ RuleID: 'generic-api-key', Description: 'Demo secret', File: 'settings.py', StartLine: 8 }]
       : [],
   })
-  const signatureVerified = scenario === 'safe'
+  const signatureVerified = !securityBlocked
   await post(context, `/releases/${release.id}/evidence/signature`, {
     subject_digest: digest,
     tool_version: '2.6.1-demo',
@@ -195,10 +234,12 @@ export async function runScenario(
   const accepted = await post<BackgroundJob>(context, `/releases/${release.id}/evaluation-jobs`)
   const completed = await pollJob(context, accepted.id)
   if (completed.status === 'failed') throw new ApiError('Evaluation worker failed.', 503)
-  if (scenario === 'safe') {
+  if (!securityBlocked) {
     const deployment = await createDeployment(context, release.id)
     await syncDeployment(context, deployment.id)
     await verifyDeployment(context, deployment)
+    const rollout = await createProgressiveRollout(context, deployment.id)
+    await analyzeProgressiveRollout(context, rollout.id, scenario === 'unhealthy')
   }
   return getRelease(context, release.id)
 }

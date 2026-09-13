@@ -48,6 +48,19 @@ def metrics() -> Response:
             )
             or 0
         )
+        rollouts = connection.scalar(text("SELECT COUNT(*) FROM progressive_rollouts")) or 0
+        promoted = (
+            connection.scalar(
+                text("SELECT COUNT(*) FROM progressive_rollouts WHERE state = 'promoted'")
+            )
+            or 0
+        )
+        aborted = (
+            connection.scalar(
+                text("SELECT COUNT(*) FROM progressive_rollouts WHERE state = 'aborted'")
+            )
+            or 0
+        )
     body = "\n".join(
         [
             "# HELP verideploy_releases_total Release records observed by the control plane.",
@@ -62,6 +75,15 @@ def metrics() -> Response:
             "# HELP verideploy_deployments_healthy Healthy runtime deployments.",
             "# TYPE verideploy_deployments_healthy gauge",
             f"verideploy_deployments_healthy {healthy}",
+            "# HELP verideploy_rollouts_total Progressive rollout records.",
+            "# TYPE verideploy_rollouts_total gauge",
+            f"verideploy_rollouts_total {rollouts}",
+            "# HELP verideploy_rollouts_promoted Progressive rollouts promoted.",
+            "# TYPE verideploy_rollouts_promoted gauge",
+            f"verideploy_rollouts_promoted {promoted}",
+            "# HELP verideploy_rollouts_aborted Progressive rollouts aborted by safety checks.",
+            "# TYPE verideploy_rollouts_aborted gauge",
+            f"verideploy_rollouts_aborted {aborted}",
             "",
         ]
     )

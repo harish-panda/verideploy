@@ -1,7 +1,17 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 from verideploy.database import Base
 
@@ -191,3 +201,60 @@ class DeploymentVerification(Base):
     observed_value: Mapped[str] = mapped_column(String(500))
     expected_value: Mapped[str] = mapped_column(String(500))
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ProgressiveRollout(Base):
+    __tablename__ = "progressive_rollouts"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "deployment_id"),
+        Index("ix_progressive_rollout_tenant_created", "tenant_id", "created_at"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    deployment_id: Mapped[str] = mapped_column(ForeignKey("deployments.id"), index=True)
+    strategy: Mapped[str] = mapped_column(String(30))
+    state: Mapped[str] = mapped_column(String(30), default="progressing")
+    current_step: Mapped[str] = mapped_column(String(40), default="initial_traffic")
+    traffic_weight: Mapped[int] = mapped_column(Integer, default=0)
+    stable_digest: Mapped[str] = mapped_column(String(100))
+    candidate_digest: Mapped[str] = mapped_column(String(100))
+    auto_promote: Mapped[bool] = mapped_column(Boolean, default=True)
+    requires_approval: Mapped[bool] = mapped_column(Boolean, default=False)
+    approved_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    thresholds: Mapped[dict] = mapped_column(JSON, default=dict)
+    last_decision: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    decision_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RolloutAnalysis(Base):
+    __tablename__ = "rollout_analyses"
+    __table_args__ = (Index("ix_rollout_analysis_tenant_observed", "tenant_id", "observed_at"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    rollout_id: Mapped[str] = mapped_column(ForeignKey("progressive_rollouts.id"), index=True)
+    source: Mapped[str] = mapped_column(String(120))
+    error_rate_percent: Mapped[float] = mapped_column(Float)
+    p95_latency_ms: Mapped[float] = mapped_column(Float)
+    availability_percent: Mapped[float] = mapped_column(Float)
+    sample_count: Mapped[int] = mapped_column(Integer)
+    passed: Mapped[bool] = mapped_column(Boolean)
+    failed_checks: Mapped[list] = mapped_column(JSON, default=list)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class RolloutEvent(Base):
+    __tablename__ = "rollout_events"
+    __table_args__ = (Index("ix_rollout_event_tenant_occurred", "tenant_id", "occurred_at"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    rollout_id: Mapped[str] = mapped_column(ForeignKey("progressive_rollouts.id"), index=True)
+    action: Mapped[str] = mapped_column(String(50))
+    from_state: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    to_state: Mapped[str] = mapped_column(String(30))
+    actor_id: Mapped[str] = mapped_column(String(120))
+    reason: Mapped[str] = mapped_column(String(500))
+    details: Mapped[dict] = mapped_column(JSON, default=dict)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

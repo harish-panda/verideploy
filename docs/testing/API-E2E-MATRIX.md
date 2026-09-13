@@ -2,7 +2,7 @@
 
 ## Test Boundary
 
-These tests execute real HTTP requests through FastAPI routing, Pydantic validation, identity dependencies, domain services and a real isolated SQLite database. They cover the Phase 1 control-plane boundary, Phase 2 supply-chain evidence and Phase 3 delivery contract. They do not prove PostgreSQL/RLS, a live Argo CD controller or external scanner availability.
+These tests execute real HTTP requests through FastAPI routing, Pydantic validation, identity dependencies, domain services and a real isolated SQLite database. They cover the Phase 1 control-plane boundary, Phase 2 supply-chain evidence, Phase 3 delivery and Phase 4 progressive decisions. Separate live proof covers Argo Rollouts in kind. They do not prove PostgreSQL RLS, a live Argo CD controller or external scanner availability.
 
 ## Covered Cases
 
@@ -37,23 +37,28 @@ These tests execute real HTTP requests through FastAPI routing, Pydantic validat
 | Runtime verification | Rollout, readiness, image digest and telemetry checks | `healthy` only when all pass |
 | Degraded evidence | Failed readiness or digest mismatch | Checks retained; deployment `degraded` |
 | Deployment isolation | Other tenant reads, syncs or verifies deployment | Non-leaking `404` |
+| Progressive strategy | Canary and blue-green desired manifests | Argo Rollout with analysis and rollback window |
+| Safe SLO analysis | All four thresholds pass | Automatic promotion to 100% candidate traffic |
+| Unsafe SLO analysis | Error, latency, availability or sample threshold fails | Automatic abort with failed-check evidence |
+| Rollout actions | Pause, resume, abort and rollback | Guarded transition plus operator event |
+| Manual promotion | Developer, creator and separate approver | `403`, separation conflict, then promotion |
+| Rollout isolation | Other tenant reads rollout ID | Non-leaking `404` |
 
 ## Current Result
 
-- 102 local tests passed; 1 PostgreSQL test skips unless its disposable database is enabled
+- 115 local tests passed; 1 PostgreSQL test skips unless its disposable database is enabled
 - 96% statement coverage
 - Ruff lint and format checks passed
 - Concurrent retry case also passed five consecutive focused runs
 - PostgreSQL 17 integration passed separately
-- 2 portal component tests and 3 Playwright Chrome tests passed
+- 4 portal component tests passed
+- 5 Playwright Chrome tests passed, including the live promoted, aborted and blocked flow against kind
 
 Coverage is a signal, not proof of correctness. Assertions, boundary selection, mutation testing and integration environments determine test strength.
 
-## Remaining Before Phase 1 Exit
+## Remaining Hardening After Phase 4
 
 - PostgreSQL row-level-security tests in the Phase 5 hardening environment
-- OIDC token validation, expiry, issuer, audience and role tests
-- Approval separation-of-duty tests
 - Worker retry and poison-job tests when the Redis dispatcher is introduced
 - Pagination, filtering and rate/size-limit tests when those contracts exist
 - Full Compose smoke test after the portal image is published

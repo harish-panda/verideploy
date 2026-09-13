@@ -65,6 +65,7 @@ class DeploymentState(StrEnum):
     HEALTHY = "healthy"
     DEGRADED = "degraded"
     FAILED = "failed"
+    ROLLED_BACK = "rolled_back"
 
 
 class DeploymentSyncStatus(StrEnum):
@@ -78,3 +79,12 @@ class DeploymentHealthStatus(StrEnum):
     UNKNOWN = "unknown"
     HEALTHY = "healthy"
     DEGRADED = "degraded"
+
+
+class ProgressiveRolloutState(StrEnum):
+    PROGRESSING = "progressing"
+    PAUSED = "paused"
+    AWAITING_APPROVAL = "awaiting_approval"
+    PROMOTED = "promoted"
+    ABORTED = "aborted"
+    ROLLED_BACK = "rolled_back"

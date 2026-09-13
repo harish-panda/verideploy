@@ -60,7 +60,7 @@ function App() {
   const [selected, setSelected] = useState<ReleaseDetail | null>(null)
   const [audit, setAudit] = useState<AuditEvent[]>([])
   const [loading, setLoading] = useState(false)
-  const [scenario, setScenario] = useState<'safe' | 'blocked' | null>(null)
+  const [scenario, setScenario] = useState<'safe' | 'blocked' | 'unhealthy' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [theme, setTheme] = useState<'dark' | 'light'>(loadTheme)
   const [mobileNav, setMobileNav] = useState(false)
@@ -105,7 +105,7 @@ function App() {
     [releases],
   )
 
-  async function launch(kind: 'safe' | 'blocked') {
+  async function launch(kind: 'safe' | 'blocked' | 'unhealthy') {
     if (!context) return
     setScenario(kind)
     setError(null)
@@ -194,13 +194,16 @@ function App() {
               <button className="button button--primary" disabled={scenario !== null} onClick={() => void launch('safe')}>
                 {scenario === 'safe' ? <LoaderCircle className="spin" /> : <ShieldCheck />} Run safe release
               </button>
+              <button className="button button--warning" disabled={scenario !== null} onClick={() => void launch('unhealthy')}>
+                {scenario === 'unhealthy' ? <LoaderCircle className="spin" /> : <Activity />} Prove unsafe canary
+              </button>
               <button className="button button--danger" disabled={scenario !== null} onClick={() => void launch('blocked')}>
                 {scenario === 'blocked' ? <LoaderCircle className="spin" /> : <ShieldCheck />} Prove blocked release
               </button>
             </div>
           </section>
           {selected && <ReleaseFlow release={selected} />}
-          {selected && <DeliveryPanel deployment={selected.deployments.at(0)} />}
+          {selected && <DeliveryPanel deployment={selected.deployments.at(0)} rollout={selected.rollouts.at(0)} />}
           <section className="workspace-grid">
             <section className="panel releases-panel" id="releases" aria-labelledby="releases-title">
               <div className="panel-heading"><div><p className="eyebrow">Release queue</p><h2 id="releases-title">Recent candidates</h2></div><span className="record-count">{releases.length} records</span></div>

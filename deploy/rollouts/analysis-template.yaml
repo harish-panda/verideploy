@@ -1,0 +1,38 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: verideploy-slo
+  namespace: verideploy-local
+spec:
+  args:
+    - name: service-name
+    - name: prometheus-address
+      value: http://prometheus.monitoring.svc.cluster.local:9090
+  metrics:
+    - name: error-rate
+      interval: 30s
+      count: 3
+      successCondition: result[0] <= 0.01
+      failureCondition: result[0] > 0.01
+      failureLimit: 1
+      provider:
+        prometheus:
+          address: "{{args.prometheus-address}}"
+          query: |
+            sum(rate(verideploy_http_requests_total{service="{{args.service-name}}",status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(verideploy_http_requests_total{service="{{args.service-name}}"}[5m])), 1)
+    - name: p95-latency
+      interval: 30s
+      count: 3
+      successCondition: result[0] <= 0.5
+      failureCondition: result[0] > 0.5
+      failureLimit: 1
+      provider:
+        prometheus:
+          address: "{{args.prometheus-address}}"
+          query: |
+            histogram_quantile(
+              0.95,
+              sum(rate(verideploy_http_request_duration_seconds_bucket{service="{{args.service-name}}"}[5m])) by (le)
+            )

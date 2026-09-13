@@ -1,8 +1,8 @@
 # Project Status
 
 **Last updated:** 2026-09-13
-**Current phase:** Phase 3 engineering complete; learning review pending
-**Coding status:** Phase 3 feature freeze
+**Current phase:** Phase 4 engineering complete; learning review pending
+**Coding status:** Phase 4 feature freeze
 **Development mode:** Learner-led pairing; Codex acts as senior engineer, teacher and reviewer
 **Repository:** `main`, connected to `origin`
 
@@ -14,7 +14,7 @@
 - Purpose, abstract, objectives, MVP, and demonstration defined.
 - Roadmap and university timeline established.
 - Requirements, scope, data model, lifecycle, threat model, API and portal contracts completed.
-- Ten architecture decisions accepted.
+- Seventeen architecture decisions accepted.
 - Resource, testing, evidence, risk and report plans completed.
 - Five version-controlled diagrams completed.
 
@@ -77,7 +77,31 @@
 - Harish completes the Phase 3 explanation review in `docs/learning/LEARNING-LOG.md`
 - Install Argo CD only if the presentation requires live sync UI; the manifest and local Kustomize proof are already retained
 - Capture the `kubectl` rollout, PVC, readiness and metrics output for the final report
-- Phase 4 begins only after this review: progressive delivery and runtime decisions
+- Phase 4 engineering is already complete; this review remains a learner-owned documentation gate
+
+## Phase 4 Completed
+
+- Rolling, canary and blue-green desired manifests with digest pinning and rollback windows
+- Progressive rollout, immutable metric analysis and operator event models with migration `0007_progressive_rollouts`
+- Fail-closed SLO evaluation for error rate, p95 latency, availability and minimum sample count
+- Automatic safe promotion, automatic unsafe abort and explicit stable-digest rollback
+- Pause, resume, abort and rollback transition guards with reasons and audit events
+- Manual promotion RBAC and separation of duties between release creator and approver
+- Release detail and portal visualization for strategy, traffic, step, thresholds and decision reason
+- Prometheus AnalysisTemplate plus Kustomize canary and blue-green examples
+- Pinned Argo Rollouts v1.10.0 installer using server-side apply for large CRDs
+- Live kind proof: controller `1/1`, both Rollouts `2/2` Available, server-side validation passed
+- Phase 4 resource profile increased only the namespace ceiling to support stable/candidate surge
+- Live API upgraded to migration `0007`; readiness and rollout metrics pass on port `30080`
+- Full API gate: 115 passed, 1 optional PostgreSQL test skipped, 96% statement coverage
+- Portal gate: 4 component tests and production build passed
+- Full live Chrome flow: promoted canary, aborted canary and pre-deployment blocked release; 5 browser tests passed
+
+## Remaining Phase 4 Sign-Off
+
+- Harish completes L-17 through L-19 in `docs/learning/LEARNING-LOG.md`
+- Record the strategy comparison and rollback narration for the final report
+- Phase 5 starts only when explicitly authorized: agentic workload profiles and tenant hardening
 
 ## Remaining Phase 2 Sign-Off
 
@@ -96,8 +120,8 @@
 
 ## Next Authorized Work
 
-Do not add Phase 3 features. Rehearse the Phase 3 explanation review and retain one
-local Kubernetes delivery proof set before starting Phase 4 progressive delivery.
+Do not add Phase 5 features. Rehearse the Phase 4 strategy, SLO, approval and rollback
+explanation; retain one promoted and one aborted rollout proof set.
 
 ## Phase 0 Result
 

@@ -2,7 +2,7 @@
 
 ## Ownership Hierarchy
 
-`Tenant → Project → Workload → Release → Artifact/Evidence/Decision/Deployment`
+`Tenant → Project → Workload → Release → Artifact/Evidence/Decision/Deployment → ProgressiveRollout`
 
 ## Entities
 
@@ -21,6 +21,9 @@
 - **approval:** decision_id, tenant_id, actor_id, action, reason, expires_at.
 - **deployment:** id, release_id, tenant_id, environment, namespace, strategy, state, sync_status, health_status, gitops_revision, desired_digest, observed_digest, replicas_desired, replicas_ready, desired_manifest, last_sync_at, last_verified_at, created_at. A tenant/release/environment unique constraint prevents duplicate delivery records.
 - **deployment_verification:** id, deployment_id, tenant_id, check_name, status, observed_value, expected_value, checked_at. Runtime proof is append-only per verification request and remains queryable for incident review.
+- **progressive_rollout:** id, tenant_id, deployment_id, strategy, state, current_step, traffic_weight, stable_digest, candidate_digest, thresholds, auto_promote, requires_approval, approved_by, last_decision, decision_reason and timestamps.
+- **rollout_analysis:** id, tenant_id, rollout_id, source, error_rate_percent, p95_latency_ms, availability_percent, sample_count, passed, failed_checks and observed_at. Each observation is immutable runtime evidence.
+- **rollout_event:** id, tenant_id, rollout_id, action, from_state, to_state, actor_id, reason, details and occurred_at. Promotion and recovery history remains reconstructable.
 - **audit_event:** tenant_id, actor_type/id, action, target_type/id, correlation_id, occurred_at, outcome, metadata.
 
 ## Isolation Rules

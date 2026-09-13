@@ -51,6 +51,7 @@ export interface ReleaseDetail extends Release {
   evidence: Evidence[]
   decisions: Decision[]
   deployments: Deployment[]
+  rollouts: ProgressiveRollout[]
 }
 
 export interface DeploymentVerification {
@@ -70,7 +71,7 @@ export interface Deployment {
   environment: string
   namespace: string
   strategy: string
-  state: 'pending' | 'syncing' | 'verifying' | 'healthy' | 'degraded' | 'failed'
+  state: 'pending' | 'syncing' | 'verifying' | 'healthy' | 'degraded' | 'failed' | 'rolled_back'
   sync_status: 'pending' | 'synced' | 'out_of_sync' | 'error'
   health_status: 'unknown' | 'healthy' | 'degraded'
   gitops_revision: string
@@ -83,6 +84,54 @@ export interface Deployment {
   last_verified_at: string | null
   created_at: string
   verifications?: DeploymentVerification[]
+}
+
+export interface RolloutAnalysis {
+  id: string
+  rollout_id: string
+  source: string
+  error_rate_percent: number
+  p95_latency_ms: number
+  availability_percent: number
+  sample_count: number
+  passed: boolean
+  failed_checks: string[]
+  observed_at: string
+}
+
+export interface RolloutEvent {
+  id: string
+  rollout_id: string
+  action: string
+  from_state: string | null
+  to_state: string
+  actor_id: string
+  reason: string
+  details: Record<string, unknown>
+  occurred_at: string
+}
+
+export interface ProgressiveRollout {
+  id: string
+  tenant_id: string
+  deployment_id: string
+  strategy: 'canary' | 'blue_green'
+  state: 'progressing' | 'paused' | 'awaiting_approval' | 'promoted' | 'aborted' | 'rolled_back'
+  current_step: string
+  traffic_weight: number
+  stable_digest: string
+  candidate_digest: string
+  auto_promote: boolean
+  requires_approval: boolean
+  approved_by: string | null
+  thresholds: Record<string, number>
+  last_decision: string | null
+  decision_reason: string | null
+  created_at: string
+  updated_at: string
+  finished_at: string | null
+  analyses?: RolloutAnalysis[]
+  events?: RolloutEvent[]
 }
 
 export interface AuditEvent {

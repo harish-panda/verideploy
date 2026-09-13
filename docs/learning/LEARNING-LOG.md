@@ -121,3 +121,27 @@ This is a living record. A concept is marked complete only after Harish implemen
 - **Purpose:** Understand why a successful Kubernetes rollout is not sufficient release evidence, how probes and resource requests protect a small cluster, and how degraded evidence supports safe recovery.
 - **Files:** `apps/api/src/verideploy/domain/service.py`, `apps/api/src/verideploy/main.py`, `deploy/kustomize/base/deployment.yaml`, `deploy/scripts/verify-local.sh`, `deploy/scripts/rollback-local.sh`
 - **Practice:** Run the verification script, explain each metric, intentionally fail a check through the API test fixture, and rehearse `kubectl rollout undo` followed by readiness verification.
+
+## Phase 4
+
+### L-17 Progressive Delivery Strategies
+
+- **Status:** In progress - rolling, canary and blue-green definitions plus live Argo Rollouts resources exist
+- **Purpose:** Explain how rolling replaces pods gradually, canary exposes a candidate to bounded traffic, and blue-green keeps preview and active stacks separate before a service switch.
+- **Files:** `deploy/rollouts/`, `apps/api/src/verideploy/domain/service.py`, `docs/operations/PROGRESSIVE-DELIVERY.md`
+- **Observed failure:** Client-side installation exceeded the CRD annotation limit; the pinned installer now uses server-side apply.
+- **Practice:** Compare the three rendered strategies, identify their services and pauses, and explain why the first Argo Rollout deployment reaches steady state without running update steps.
+
+### L-18 SLO Decisions, Approval and Recovery
+
+- **Status:** In progress - safe promotion, failed-analysis abort, rollback and separation-of-duties tests pass
+- **Purpose:** Understand why traffic promotion is a state machine driven by retained measurements, why too few samples fail closed, and why the release creator cannot approve production promotion.
+- **Files:** `apps/api/tests/test_progressive_rollouts.py`, `migrations/versions/0007_progressive_rollouts.py`, `apps/portal/src/components/DeliveryPanel.tsx`
+- **Practice:** Run the focused tests, explain each failed-check ID, pause and resume a rollout, then trace the analysis, rollout event and audit event created by a rollback.
+
+### L-19 Kubernetes Resource Budgets During Rollouts
+
+- **Status:** In progress - a real quota failure was diagnosed and corrected
+- **Purpose:** Learn that rollout strategies temporarily run stable and candidate ReplicaSets, so namespace quota must include surge capacity without removing container limits.
+- **Observed failure:** Four bounded demo pods consumed the Phase 3 1 GiB memory limit and blocked the API surge pod. The Phase 4 profile raises the namespace ceiling to 2 GiB and 12 pods while keeping per-container limits unchanged.
+- **Practice:** Inspect `kubectl describe resourcequota`, calculate steady-state and surge limits, and explain why increasing only the quota is safer than removing workload limits.

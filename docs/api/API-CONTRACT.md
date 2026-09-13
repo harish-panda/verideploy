@@ -20,6 +20,11 @@ The resource list below is the target contract. The current implementation accep
 - `POST /.../deployments/{deploymentId}/sync`
 - `POST /.../deployments/{deploymentId}/verify`
 - `GET /.../deployments/{deploymentId}/verifications`
+- `POST /.../deployments/{deploymentId}/rollouts`
+- `GET /.../rollouts/{rolloutId}`
+- `POST /.../rollouts/{rolloutId}/analyses`
+- `POST /.../rollouts/{rolloutId}/actions`
+- `POST /.../rollouts/{rolloutId}/approve`
 - `GET /tenants/{tenantId}/policies`
 - `GET /tenants/{tenantId}/audit-events`
 - `GET /.../releases/{releaseId}/evidence-bundle`
@@ -33,6 +38,15 @@ runtime checks (`rollout_complete`, `readiness`, `image_digest`, `telemetry`) an
 sets `healthy` only when all checks pass and the observed image digest matches the
 approved digest. Failed checks are retained and set the deployment to `degraded`.
 All deployment reads and writes are tenant scoped.
+
+Phase 4 progressive delivery accepts only a verified canary or blue-green deployment
+whose release decision is still current and approved. A rollout retains its stable and
+candidate digests, SLO thresholds, traffic weight and state. Metric analysis is
+fail-closed: error rate, p95 latency, availability and minimum sample count must all
+pass. A failure aborts candidate traffic; a pass promotes automatically or enters
+`awaiting_approval`. Pause, resume, abort and rollback transitions require a reason.
+Manual approval accepts only platform-admin, tenant-admin or approver identities and
+rejects the original release creator to preserve separation of duties.
 
 ## Contract Rules
 

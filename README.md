@@ -21,7 +21,7 @@ VeriDeploy is a final-semester project focused on preventing unsafe releases of 
 
 ## Current status
 
-Phase 0, Phase 1, Phase 2 and the Phase 3 engineering exit gate are complete. Harish's Phase 3 explanation review and one retained local Kubernetes proof set remain open before Phase 4 begins.
+Phase 0 through Phase 4 engineering are complete. The local kind cluster runs the API plus real Argo Rollouts canary and blue-green resources; Harish's explanation review and final screenshots remain open before Phase 5.
 
 ## Start here
 
@@ -87,6 +87,12 @@ npm run dev
 ```
 
 Open `http://127.0.0.1:5173`. The Vite development proxy connects to the API at `127.0.0.1:8000`. To run the containerized PostgreSQL, API and production-built portal together, use `docker compose up --build` and open `http://127.0.0.1:3000`.
+
+To use the API running in kind instead, start the portal with:
+
+```bash
+VERIDEPLOY_API_TARGET=http://127.0.0.1:30080 npm run dev
+```
 
 Portal validation:
 
