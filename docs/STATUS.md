@@ -1,8 +1,8 @@
 # Project Status
 
-**Last updated:** 2026-09-13
+**Last updated:** 2026-09-14
 **Current phase:** Phase 6 engineering and content pack complete; student-owned finalization pending
-**Coding status:** Final feature freeze
+**Coding status:** Final feature freeze restored after the explicitly requested three-workload extension
 **Development mode:** Learner-led pairing; Codex acts as senior engineer, teacher and reviewer
 **Repository:** `main`, connected to `origin`
 
@@ -14,7 +14,7 @@
 - Purpose, abstract, objectives, MVP, and demonstration defined.
 - Roadmap and university timeline established.
 - Requirements, scope, data model, lifecycle, threat model, API and portal contracts completed.
-- Nineteen architecture decisions accepted.
+- Twenty architecture decisions accepted.
 - Resource, testing, evidence, risk and report plans completed.
 - Six version-controlled diagrams completed.
 
@@ -126,7 +126,7 @@
 
 - Fail-closed seven-gate proof script covering API, portal, manifests, live kind, Argo CD,
   PostgreSQL RLS and tracked credential hygiene
-- Final proof: 123 API tests passed, 2 skipped, 96 percent coverage; 5 portal tests,
+- Final proof: 133 API tests passed, 2 skipped, 96 percent coverage; 6 portal tests,
   lint and production build passed
 - Live cluster proof: API `1/1`, PVC `Bound`, readiness and metrics passed
 - Argo CD application proved `Synced` and `Healthy`
@@ -135,10 +135,16 @@
 - Safe setup, backup, stop and explicitly destructive cleanup instructions
 - Final presentation content plus editable Figma Slides options
 - ADR 0019 freezes features and separates verified implementation from proposed extensions
+- Separate FastAPI control-plane, bounded-agent and MCP-server processes in Compose and kind
+- Official MCP SDK v2 Streamable HTTP tool discovery and structured read-only calls
+- Portal live-workload cards, agent trace and retained three-workload browser proof
+- ADR 0020 documents the post-freeze extension and its safety boundary
+- Argo CD reconciliation of the new workload manifests awaits an authorized Git push; direct
+  local Kustomize and Kubernetes verification already pass
 
 ## Student-Owned Finalization
 
-- Harish completes L-20 through L-24 and the earlier open learning reviews in
+- Harish completes L-20 through L-25 and the earlier open learning reviews in
   `docs/learning/LEARNING-LOG.md`
 - Record the backup demonstration with Harish's own narration using
   `docs/operations/FINAL-DEMO.md`

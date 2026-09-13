@@ -28,6 +28,7 @@ import { DecisionPanel } from './components/DecisionPanel'
 import { DeliveryPanel } from './components/DeliveryPanel'
 import { EvidenceGrid } from './components/EvidenceGrid'
 import { StatusBadge } from './components/StatusBadge'
+import { RuntimeWorkloadsPanel } from './components/RuntimeWorkloadsPanel'
 import { WorkloadProfilePanel } from './components/WorkloadProfilePanel'
 import type { AuditEvent, Release, ReleaseDetail, TenantContext } from './types'
 
@@ -211,6 +212,7 @@ function App() {
               </button>
             </div>
           </section>
+          <RuntimeWorkloadsPanel />
           {selected && <ReleaseFlow release={selected} />}
           {selected && <WorkloadProfilePanel workload={selected.workload} />}
           {selected && <DeliveryPanel deployment={selected.deployments.at(0)} rollout={selected.rollouts.at(0)} />}

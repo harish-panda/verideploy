@@ -7,6 +7,8 @@ This page separates the verified implementation from future production extension
 - **Frontend:** React 19, TypeScript, Vite, semantic CSS design tokens, Lucide icons
 - **Frontend testing:** Vitest, Testing Library, Playwright, ESLint
 - **API:** Python 3.12, FastAPI, Pydantic
+- **MCP runtime:** official MCP Python SDK 2.2 with stateless Streamable HTTP
+- **Agent runtime:** bounded Python agent, MCP client, deterministic offline composer and optional Ollama adapter
 - **Data access:** SQLAlchemy and Alembic migrations
 - **Databases:** persistent local SQLite and PostgreSQL 17 compatibility/RLS profile
 - **Background work:** database-backed jobs with a local dispatcher
@@ -41,6 +43,7 @@ These are not part of the verified implementation and must not be presented as c
 - Hosted artifact registry and hosted scanner execution
 - Physical tenant isolation with separate databases, namespaces or clusters
 - High-availability control-plane deployment
+- Hosted LLM gateway and unrestricted agent-tool execution
 
 Each extension needs its own threat model, resource budget and acceptance proof before it
 can replace a current verified claim.

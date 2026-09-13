@@ -8,7 +8,7 @@ The primary personal outcome is that Harish can explain, modify, operate and def
 
 ## Current Stage
 
-**Phase 0 through Phase 6 engineering and content are complete. Final feature freeze is active.** Keep new work inside defect fixes, claim corrections, report-template fitting, proof retention, rehearsal and student learning sign-offs.
+**Phase 0 through Phase 6 and the explicitly requested runnable agent/MCP extension are complete. Final feature freeze is active again.** Keep new work inside defect fixes, claim corrections, report-template fitting, proof retention, rehearsal and student learning sign-offs.
 
 ## Read Before Working
 

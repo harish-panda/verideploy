@@ -172,3 +172,39 @@ export interface TenantContext {
 export interface ApiProblem {
   detail?: string | { code?: string; message?: string }
 }
+
+export interface AgentHealth {
+  status: 'ready'
+  service: string
+  engine: string
+  mcp: {
+    status: 'ready'
+    protocol: string
+    tools: string[]
+  }
+}
+
+export interface RuntimeWorkloadStatus {
+  controlPlane: 'ready' | 'offline'
+  agent: 'ready' | 'offline'
+  mcpServer: 'ready' | 'offline'
+  agentEngine: string | null
+  mcpProtocol: string | null
+  mcpTools: string[]
+}
+
+export interface AgentRunResult {
+  service: string
+  engine: string
+  mcp_protocol: string
+  discovered_tools: string[]
+  tool_called: string
+  tool_result: {
+    recommendation?: string
+    reasons?: string[]
+    next_action?: string
+    [key: string]: unknown
+  }
+  answer: string
+  trace: Array<{ step: number; action: string; detail: string }>
+}

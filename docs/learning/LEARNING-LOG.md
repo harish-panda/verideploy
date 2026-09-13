@@ -195,3 +195,15 @@ This is a living record. A concept is marked complete only after Harish implemen
 - **Practice:** Rehearse the eight-minute demo, answer ten randomly selected viva questions,
   record the backup video and explain why OPA, Kyverno, full observability, cloud deployment
   and physical tenant isolation remain future work.
+
+### L-25 Agent-to-MCP Runtime
+
+- **Status:** Ready for Harish review - Compose, Kubernetes, browser and protocol proof pass
+- **Purpose:** Explain the difference between a workload profile, a running agent process,
+  an MCP server, an MCP client, a tool result and optional LLM wording.
+- **Files:** `apps/api/src/verideploy/demo_workloads/agent.py`,
+  `apps/api/src/verideploy/demo_workloads/mcp_server.py`,
+  `docs/operations/THREE-WORKLOAD-DEMO.md`, `deploy/kustomize/base/demo-workloads.yaml`
+- **Practice:** Run `demo-three-workloads.sh`, identify the two discovered tools, explain why
+  the MCP result remains authoritative, compare `deterministic-offline` with optional Ollama
+  mode, and state why the local unauthenticated MCP endpoint must not be internet-exposed.

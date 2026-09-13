@@ -1,5 +1,7 @@
 import type {
   ApiProblem,
+  AgentHealth,
+  AgentRunResult,
   AuditEvent,
   BackgroundJob,
   Deployment,
@@ -7,6 +9,7 @@ import type {
   Release,
   ReleaseDetail,
   TenantContext,
+  RuntimeWorkloadStatus,
 } from './types'
 
 const API_BASE = '/api/v1'
@@ -54,6 +57,49 @@ export const getRelease = (context: TenantContext, id: string) =>
 
 export const listAudit = (context: TenantContext) =>
   request<AuditEvent[]>('/audit-events', {}, context)
+
+async function publicRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers)
+  headers.set('Accept', 'application/json')
+  if (init.body) headers.set('Content-Type', 'application/json')
+  const response = await fetch(path, { ...init, headers })
+  if (!response.ok) throw new ApiError(`Runtime check failed with status ${response.status}.`, response.status)
+  return response.json() as Promise<T>
+}
+
+export async function getRuntimeWorkloadStatus(): Promise<RuntimeWorkloadStatus> {
+  const [controlPlane, agent] = await Promise.allSettled([
+    publicRequest<{ status: string }>('/health/ready'),
+    publicRequest<AgentHealth>('/agent/health/ready'),
+  ])
+  const agentHealth = agent.status === 'fulfilled' ? agent.value : null
+  return {
+    controlPlane:
+      controlPlane.status === 'fulfilled' && controlPlane.value.status === 'ready'
+        ? 'ready'
+        : 'offline',
+    agent: agentHealth?.status === 'ready' ? 'ready' : 'offline',
+    mcpServer: agentHealth?.mcp.status === 'ready' ? 'ready' : 'offline',
+    agentEngine: agentHealth?.engine ?? null,
+    mcpProtocol: agentHealth?.mcp.protocol ?? null,
+    mcpTools: agentHealth?.mcp.tools ?? [],
+  }
+}
+
+export const runRuntimeAgentDemo = () =>
+  publicRequest<AgentRunResult>('/agent/api/v1/agent/runs', {
+    method: 'POST',
+    body: JSON.stringify({
+      question: 'Should this approved and healthy release be accepted?',
+      snapshot: {
+        workload_type: 'application',
+        decision_outcome: 'approved',
+        failed_rules: [],
+        deployment_health: 'healthy',
+        rollout_state: 'promoted',
+      },
+    }),
+  })
 
 export const createDeployment = (context: TenantContext, releaseId: string) =>
   post<Deployment>(context, `/releases/${releaseId}/deployments`, {

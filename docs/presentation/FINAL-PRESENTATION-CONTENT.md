@@ -44,6 +44,7 @@ compliance claim or multi-cloud production service.
 - GitHub stores source and desired state.
 - Argo CD reads Git through a read-only deploy key and reconciles Kustomize into kind.
 - Argo Rollouts manages canary and blue-green resources.
+- A bounded release-advisor agent discovers and calls a read-only Streamable HTTP MCP server.
 
 **Visual:** Left-to-right deployment architecture based on `docs/diagrams/DEPLOYMENT.md`.
 
@@ -100,6 +101,10 @@ compliance claim or multi-cloud production service.
 - OAuth issuer and audience validation
 - No token passthrough, explicit consent and task binding
 
+**Live proof:** Three separate processes report ready. The agent negotiates protocol
+`2026-07-28`, discovers two tools and calls `assess_release_readiness` for safe and blocked
+examples. The default answer composer is deterministic; Ollama remains optional.
+
 ## Slide 9 Multi-Tenant Defense
 
 **Title:** Tenant isolation uses application and database boundaries
@@ -116,9 +121,9 @@ compliance claim or multi-cloud production service.
 
 **Title:** Defined safety and delivery scenarios passed
 
-- 123 API tests with 96 percent statement coverage
+- 133 API tests with 96 percent statement coverage
 - 2 PostgreSQL migration and RLS tests
-- 5 portal component tests and 5 live browser tests
+- 6 portal component tests and 5 live browser tests
 - Safe baseline approved and canary promoted
 - Critical vulnerability blocked before deployment
 - Unsafe runtime metrics aborted candidate traffic

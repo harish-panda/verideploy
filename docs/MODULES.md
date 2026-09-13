@@ -102,6 +102,19 @@ workload profiles, rollout outcomes, tenant context, audit history and retained 
 scripts, a fail-closed final proof gate, evidence index, demo runbook, report source and viva
 guide.
 
+## 13. Runnable Agent and MCP Demonstration
+
+**Purpose:** Prove that application, agent and MCP support is more than stored profile
+metadata.
+
+**Features:** Separate control-plane, release-advisor-agent and MCP-server processes; official
+MCP v2 Streamable HTTP transport; tool discovery; structured read-only tool calls; safe and
+blocked recommendations; optional Ollama explanation; Docker Compose and Kubernetes profiles;
+portal health cards and execution trace.
+
+**Boundary:** The agent is deterministic by default and cannot mutate releases or execute
+arbitrary customer tools. Ollama is optional and not installed by the project.
+
 ## Deliberately Deferred Modules
 
 External OIDC, distributed workers, hosted scanner orchestration, full observability,

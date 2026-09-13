@@ -38,10 +38,13 @@ kubectl kustomize deploy/kustomize/overlays/local >/tmp/verideploy-final-local.y
 grep -q 'kind: Deployment' /tmp/verideploy-final-local.yaml
 grep -q 'image: verideploy-api:local' /tmp/verideploy-final-local.yaml
 grep -q 'kind: PersistentVolumeClaim' /tmp/verideploy-final-local.yaml
+grep -q 'name: verideploy-release-advisor-agent' /tmp/verideploy-final-local.yaml
+grep -q 'name: verideploy-release-safety-mcp' /tmp/verideploy-final-local.yaml
 ./deploy/scripts/verify-rollouts.sh
 
 echo "[4/7] Live rollout, PVC, readiness and metrics"
 ./deploy/scripts/verify-local.sh
+./deploy/scripts/verify-demo-workloads.sh
 
 echo "[5/7] Argo CD source reconciliation"
 test "$(kubectl -n argocd get application verideploy-local -o jsonpath='{.status.sync.status}')" = "Synced"

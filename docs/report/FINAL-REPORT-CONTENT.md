@@ -28,7 +28,7 @@ supply-chain evidence, evaluates versioned workload rules and returns an approve
 warning or blocked outcome with remediation. Approved releases can enter a local
 Kubernetes delivery path with rolling, canary or blue-green strategy and runtime SLO
 checks. The prototype uses FastAPI, SQLAlchemy, PostgreSQL, React, Docker, kind, Argo CD
-and Argo Rollouts. The final verification produced 123 passing API tests at 96 percent
+and Argo Rollouts. The final verification produced 133 passing API tests at 96 percent
 statement coverage, two passing PostgreSQL integration tests, five passing portal tests
 and five passing live browser tests. A live Argo CD Application also reached `Synced`
 and `Healthy`. The experiment shows that an explainable, workload-neutral release gate
@@ -80,7 +80,9 @@ The semester implementation includes a FastAPI modular monolith, React portal,
 PostgreSQL and SQLite profiles, signed bearer identity adapter, idempotent release API,
 durable evaluation jobs, supply-chain report normalization, deterministic policy,
 tenant controls, Kubernetes delivery and progressive rollout evidence. It also includes
-typed profiles for applications, AI agents and MCP servers.
+typed profiles for applications, AI agents and MCP servers. A post-freeze demonstration
+extension also runs a bounded release-advisor agent and a read-only Streamable HTTP MCP
+server as separate local processes.
 
 The implementation does not replace a commercial CI/CD platform. It does not execute
 untrusted customer code, train an ML risk model, run a production multi-cloud platform
@@ -261,10 +263,10 @@ proof records the Git revision, sync state, health and operation result.
 
 ### 11.1 Automated Verification
 
-- API: 123 passed, 2 optional PostgreSQL cases skipped in the SQLite run
-- Statement coverage: 96 percent across 1,812 statements
+- API: 133 passed, 2 optional PostgreSQL cases skipped in the SQLite run
+- Statement coverage: 96 percent across 1,972 statements
 - PostgreSQL profile: 2 integration cases passed
-- Portal: 5 component cases passed
+- Portal: 6 component cases passed
 - Browser: 5 live scenarios passed
 - Formatting and lint: Ruff and ESLint passed
 - Production portal build: passed
@@ -306,8 +308,9 @@ seven pods.
 
 The prototype lacks high availability, external OIDC, an independent immutable audit
 store, hosted scanners, registry-based promotion and a complete observability stack.
-Logical tenancy does not equal hostile-customer physical isolation. Agentic support
-evaluates profiles and release evidence but does not execute arbitrary tools. See
+Logical tenancy does not equal hostile-customer physical isolation. The bounded agent can
+discover and call the demonstration MCP server's read-only release-safety tools, but it does
+not execute arbitrary customer tools or mutate production state. See
 `docs/LIMITATIONS.md` for the complete boundary and future work.
 
 ## 14 Conclusion
@@ -316,8 +319,9 @@ VeriDeploy demonstrates a practical release-safety control plane that connects a
 identity, supply-chain evidence, workload policy and runtime behavior. The implementation
 blocks defined unsafe scenarios, explains each failed control and prevents stale or
 cross-tenant decisions from authorizing deployment. A shared lifecycle supports a normal
-FastAPI application, an AI agent and an MCP server without treating their permissions as
-identical.
+FastAPI application, a bounded release-advisor agent and an MCP server without treating
+their permissions as identical. The runtime demonstration proves MCP tool discovery and a
+structured tool call while retaining the policy result as the authoritative decision.
 
 The project meets its main learning objective by combining API design, database
 migrations, testing, containerization, Kubernetes, GitOps, progressive delivery,

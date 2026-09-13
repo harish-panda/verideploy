@@ -55,7 +55,7 @@ These tests execute real HTTP requests through FastAPI routing, Pydantic validat
 
 ## Current Result
 
-- 123 local tests passed; 2 PostgreSQL tests skip unless their disposable database is enabled
+- 133 local tests passed; 2 PostgreSQL tests skip unless their disposable database is enabled
 - 96% statement coverage
 - Ruff lint and format checks passed
 - Concurrent retry case also passed five consecutive focused runs

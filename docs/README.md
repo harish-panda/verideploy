@@ -25,6 +25,7 @@ This directory is the source of truth for project scope, execution, architecture
 - `report/FINAL-REPORT-CONTENT.md` — complete academic report source
 - `presentation/FINAL-PRESENTATION-CONTENT.md` — final slide narrative
 - `operations/FINAL-DEMO.md` — eight-minute demo, recovery path and backup-video plan
+- `operations/THREE-WORKLOAD-DEMO.md` — runnable API, agent and MCP demonstration
 - `viva/VIVA-GUIDE.md` — technical viva questions and answers
 - `LIMITATIONS.md` — verified limitations and future scope
 - `decisions/` — architecture decision records

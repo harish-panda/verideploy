@@ -57,10 +57,14 @@ outside the semester experiment.
 
 ### Agentic Runtime
 
-Agent and MCP profiles describe tools, scopes, memory, authorization and consent. The
-platform releases those workload types through the same safety model, but it does not
-host an LLM gateway or execute arbitrary agent tools. This avoids turning the student
-prototype into an untrusted-code execution service.
+Agent and MCP profiles describe tools, scopes, memory, authorization and consent. The local
+demonstration now runs a bounded release-advisor agent and a Streamable HTTP MCP server as
+separate processes. The agent discovers and calls two read-only release-safety tools.
+
+The reliable default is a deterministic offline composer. Ollama can optionally explain an
+MCP result, but the project does not install a model or host an LLM gateway. The agent cannot
+mutate releases, deploy workloads or execute arbitrary customer tools. The MCP endpoint also
+lacks production OAuth and TLS termination and must remain local.
 
 ## Future Enhancements
 
@@ -72,6 +76,7 @@ prototype into an untrusted-code execution service.
 - Add tenant-specific namespaces or clusters where stronger isolation justifies the cost.
 - Add load tests, chaos experiments and documented recovery objectives.
 - Add cloud deployment through Terraform after local behavior remains reproducible.
+- Add authenticated MCP access, prompt-injection evaluation and constrained runtime tool authorization.
 
 These enhancements should preserve the current workload-neutral release model and avoid
 autonomous production remediation without explicit policy and human authority.

@@ -31,6 +31,59 @@ services:
     depends_on:
       - api
 
+  mcp-server:
+    build: .
+    profiles: ["workloads"]
+    command:
+      - uvicorn
+      - verideploy.demo_workloads.mcp_server:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8002"
+    environment:
+      VERIDEPLOY_MCP_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:8002:8002"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health/ready', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  agent:
+    build: .
+    profiles: ["workloads"]
+    command:
+      - uvicorn
+      - verideploy.demo_workloads.agent:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8001"
+    environment:
+      VERIDEPLOY_MCP_URL: http://mcp-server:8002/mcp
+      VERIDEPLOY_OLLAMA_URL: ${VERIDEPLOY_OLLAMA_URL:-}
+      VERIDEPLOY_OLLAMA_MODEL: ${VERIDEPLOY_OLLAMA_MODEL:-}
+    ports:
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      mcp-server:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health/ready', timeout=3)"
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
   postgres-test:
     image: postgres:17-alpine
     profiles: ["integration"]

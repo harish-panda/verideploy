@@ -83,6 +83,239 @@ body {
   line-height: 1.5;
 }
 
+.runtime-panel {
+  display: grid;
+  gap: 20px;
+}
+
+.runtime-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.runtime-heading h2 {
+  margin: 2px 0 6px;
+}
+
+.runtime-heading p:not(.eyebrow) {
+  max-width: 720px;
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.runtime-actions {
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+
+.button--secondary {
+  border-color: var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.runtime-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.runtime-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 86px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-quiet);
+}
+
+.runtime-card--ready {
+  border-color: color-mix(in srgb, var(--success) 45%, var(--border));
+}
+
+.runtime-card--offline {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+}
+
+.runtime-card-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--brand-surface);
+  color: var(--brand);
+}
+
+.runtime-card-icon svg,
+.runtime-state svg,
+.runtime-error svg {
+  width: 19px;
+  height: 19px;
+}
+
+.runtime-card > div {
+  display: grid;
+  min-width: 0;
+}
+
+.runtime-card small {
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runtime-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 750;
+  text-transform: capitalize;
+}
+
+.runtime-card--ready .runtime-state {
+  color: var(--success);
+}
+
+.runtime-card--offline .runtime-state,
+.runtime-error {
+  color: var(--danger);
+}
+
+.runtime-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.agent-result {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--brand) 40%, var(--border));
+  border-radius: 14px;
+  background: var(--brand-surface);
+}
+
+.agent-result > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+
+.result-label {
+  color: var(--brand);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.agent-result dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.agent-result dl div {
+  display: grid;
+  gap: 3px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.agent-result dt {
+  color: var(--text-tertiary);
+  font-size: 0.72rem;
+}
+
+.agent-result dd {
+  overflow: hidden;
+  margin: 0;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.agent-trace {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-trace li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.agent-trace li > span {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--brand-ink);
+  font-size: 0.72rem;
+  font-weight: 850;
+}
+
+.agent-trace div {
+  display: grid;
+}
+
+.agent-trace small {
+  color: var(--text-secondary);
+}
+
+@media (max-width: 1000px) {
+  .runtime-heading {
+    flex-direction: column;
+  }
+
+  .runtime-actions {
+    width: 100%;
+  }
+
+  .runtime-actions .button {
+    flex: 1;
+  }
+
+  .agent-result dl,
+  .agent-trace {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .runtime-grid,
+  .agent-result dl,
+  .agent-trace {
+    grid-template-columns: 1fr;
+  }
+
+  .runtime-actions {
+    flex-direction: column;
+  }
+}
+
 button,
 input {
   font: inherit;

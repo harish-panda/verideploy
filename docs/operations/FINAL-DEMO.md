@@ -23,6 +23,7 @@ Confirm the following before recording or presenting:
 - The portal opens and both light and dark modes remain readable.
 - The laptop is connected to power and notifications are disabled.
 - The local database backup command succeeds.
+- `./deploy/scripts/demo-three-workloads.sh` reports the API, agent and MCP server as ready.
 
 ## Eight Minute Presentation Flow
 
@@ -82,9 +83,10 @@ Stable digest: Preserved
 
 ### 6 Agent and MCP Workloads 60 seconds
 
-Run the AI-agent and MCP examples. Show declared tools, scopes, memory, consent,
-audience validation and token-passthrough controls. Explain that FastAPI remains the
-sample application and agentic workloads use the same release lifecycle.
+Run the AI-agent and MCP release-profile examples. Then find **Live workload lab**, select
+**Check services** and select **Run agent + MCP**. Show three ready processes, protocol
+`2026-07-28`, tool discovery, the `assess_release_readiness` call and the four-step trace.
+Explain that the default agent is deterministic and read-only; Ollama is optional.
 
 ### 7 Tenant and Audit Proof 45 seconds
 
@@ -94,8 +96,8 @@ physical tenant isolation.
 
 ### 8 Result and Limitations 30 seconds
 
-State the measured proof: 123 API tests, 96 percent statement coverage, two PostgreSQL
-integration tests, five component tests and five live browser tests. Close with the
+State the measured proof: 133 API tests, 96 percent statement coverage, two PostgreSQL
+integration tests, six component tests and five live browser tests. Close with the
 limits in `docs/LIMITATIONS.md`.
 
 ## Argo CD View

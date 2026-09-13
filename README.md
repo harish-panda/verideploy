@@ -21,7 +21,7 @@ VeriDeploy is a final-semester project focused on preventing unsafe releases of 
 
 ## Current status
 
-Phase 0 through Phase 6 engineering and report content are complete, and product scope is frozen. The reproducible final gate passes API, portal, Kubernetes, GitOps and PostgreSQL RLS checks. Harish's narrated backup video, learning reviews and institution-specific report formatting remain student-owned finalization.
+Phase 0 through Phase 6 engineering and report content are complete. A reviewer-requested post-freeze extension now runs the FastAPI control plane, a bounded release-advisor agent and a Streamable HTTP MCP server as separate local processes. The reproducible final gate covers API, portal, Kubernetes, GitOps, MCP integration and PostgreSQL RLS. Harish's narrated backup video, learning reviews and institution-specific report formatting remain student-owned finalization.
 
 ## Start here
 
@@ -32,6 +32,7 @@ Phase 0 through Phase 6 engineering and report content are complete, and product
 5. [`docs/README.md`](docs/README.md) — complete documentation map
 6. [`docs/report/FINAL-REPORT-CONTENT.md`](docs/report/FINAL-REPORT-CONTENT.md) — final report source
 7. [`docs/operations/FINAL-DEMO.md`](docs/operations/FINAL-DEMO.md) — presentation and recovery runbook
+8. [`docs/operations/THREE-WORKLOAD-DEMO.md`](docs/operations/THREE-WORKLOAD-DEMO.md) — live API, agent and MCP proof
 
 ## Run the final proof
 
@@ -43,6 +44,16 @@ With Docker Desktop active and Kubernetes context `kind-verideploy` selected:
 
 The retained result is in
 [`docs/evidence/FINAL-VERIFICATION.md`](docs/evidence/FINAL-VERIFICATION.md).
+
+## Run all three workload types
+
+```bash
+./deploy/scripts/demo-three-workloads.sh
+```
+
+Open the portal at `http://127.0.0.1:3000`, select **Check services**, then select
+**Run agent + MCP**. The default is a deterministic offline agent. Ollama is an optional
+local explanation adapter, not a presentation dependency.
 
 ## Run the API
 

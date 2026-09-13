@@ -27,14 +27,25 @@ test('runs promoted, aborted, and blocked releases through the real control plan
   await page.screenshot({ path: '../../docs/evidence/screenshots/phase1-blocked-live.png', fullPage: true })
 
   await page.getByRole('button', { name: 'Prove AI agent release' }).click()
-  await expect(page.getByText('AI agent')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('AI agent', { exact: true }).last()).toBeVisible({ timeout: 15_000 })
   await expect(page.getByText('High-impact approval')).toBeVisible()
   await expect(page.getByText(/phase5-workload-v1/)).toBeVisible()
   await page.screenshot({ path: '../../docs/evidence/screenshots/phase5-ai-agent.png', fullPage: true })
 
   await page.getByRole('button', { name: 'Prove MCP server release' }).click()
-  await expect(page.getByText('MCP server')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText('MCP server', { exact: true }).last()).toBeVisible({ timeout: 15_000 })
   await expect(page.getByText('Protocol 2026-07-28', { exact: true })).toBeVisible()
   await expect(page.getByText('Bound authorization')).toBeVisible()
   await page.screenshot({ path: '../../docs/evidence/screenshots/phase5-mcp-server.png', fullPage: true })
+
+  const runtimeLab = page.getByRole('region', { name: 'Three real processes, one verified interaction' })
+  await runtimeLab.getByRole('button', { name: 'Check services' }).click()
+  await expect(runtimeLab.getByText('ready', { exact: true })).toHaveCount(3)
+  await expect(runtimeLab.getByText('Protocol 2026-07-28')).toBeVisible()
+
+  await runtimeLab.getByRole('button', { name: 'Run agent + MCP' }).click()
+  await expect(runtimeLab.getByText(/Recommendation: ACCEPT/)).toBeVisible()
+  await expect(runtimeLab.getByText('assess_release_readiness', { exact: true })).toBeVisible()
+  await expect(runtimeLab.getByRole('list', { name: 'Agent execution trace' })).toBeVisible()
+  await page.screenshot({ path: '../../docs/evidence/screenshots/phase6-three-workloads.png', fullPage: true })
 })

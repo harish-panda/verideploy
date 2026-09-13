@@ -21,6 +21,7 @@ Freeze scope and turn the system into reproducible academic and interview eviden
 - [x] Viva questions and model answers
 - [x] Limitations and future-scope boundary
 - [x] Setup, backup, stop and cleanup instructions
+- [x] Three runnable application, agent and MCP processes with protocol-level proof
 - [ ] Harish records the narrated backup video
 - [ ] Harish completes the learner-owned explanation reviews
 - [ ] Final report content is fitted to the official editable college template

@@ -15,10 +15,19 @@ database and preventing commands from targeting an unrelated Kubernetes cluster.
 
 ## Start Docker Compose Profile
 
+Start only the control API and portal:
+
 ```bash
 cd /Users/harish/SRM/projects/verideploy
 docker compose up -d postgres api portal
 docker compose ps
+```
+
+Start the complete three-workload demonstration, including the release-advisor agent and
+release-safety MCP server:
+
+```bash
+./deploy/scripts/demo-three-workloads.sh
 ```
 
 The persistent PostgreSQL volume is `postgres-data`. Stopping containers does not delete
@@ -34,6 +43,7 @@ the volume.
 kubectl apply -k deploy/rollouts
 ./deploy/scripts/install-argocd.sh
 kubectl apply -f deploy/argocd/application.yaml
+./deploy/scripts/apply-demo-workloads.sh
 ```
 
 Before applying anything, confirm:
@@ -48,6 +58,7 @@ The expected value is `kind-verideploy`.
 
 ```bash
 ./deploy/scripts/final-proof.sh
+./deploy/scripts/verify-demo-workloads.sh
 ```
 
 The script fails if the Kubernetes context differs, any test fails, the PVC or API is
@@ -61,6 +72,27 @@ Portal through Docker Compose:
 ```text
 http://127.0.0.1:3000
 ```
+
+Control API OpenAPI through Docker Compose:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+Release-advisor agent OpenAPI through Docker Compose:
+
+```text
+http://127.0.0.1:8001/docs
+```
+
+Release-safety MCP Streamable HTTP endpoint through Docker Compose:
+
+```text
+http://127.0.0.1:8002/mcp
+```
+
+The MCP URL is a protocol endpoint for MCP clients, not a browser page. Use the portal's
+**Run agent + MCP** action or `./deploy/scripts/demo-three-workloads.sh` to demonstrate it.
 
 API through kind NodePort:
 
@@ -87,6 +119,13 @@ Stop Compose containers while retaining PostgreSQL data:
 
 ```bash
 docker compose stop
+```
+
+To stop only the optional agent and MCP workloads while retaining their images and all
+database data:
+
+```bash
+docker compose stop agent mcp-server
 ```
 
 Stop temporary port-forwards with `Control+C`.

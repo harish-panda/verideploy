@@ -13,6 +13,6 @@ RUN pip install --no-cache-dir .
 
 RUN useradd --create-home --uid 10001 verideploy
 USER verideploy
-EXPOSE 8000
+EXPOSE 8000 8001 8002
 
 CMD ["uvicorn", "verideploy.main:app", "--app-dir", "apps/api/src", "--host", "0.0.0.0", "--port", "8000"]
