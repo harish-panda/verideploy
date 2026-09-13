@@ -72,7 +72,17 @@ function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem(THEME_KEY, theme)
+    document
+      .querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark' ? '#08111f' : '#f4f8fb')
   }, [theme])
+
+  useEffect(() => {
+    const state = selected?.state.replaceAll('_', ' ')
+    document.title = state
+      ? `VeriDeploy | ${state.charAt(0).toUpperCase()}${state.slice(1)} release`
+      : 'VeriDeploy | Cloud-Native Release Safety'
+  }, [selected?.state])
 
   const refresh = useCallback(async (activeContext: TenantContext, releaseId?: string) => {
     setLoading(true)

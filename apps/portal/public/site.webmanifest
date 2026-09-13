@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "VeriDeploy Release Safety Portal",
+  "short_name": "VeriDeploy",
+  "description": "Evidence-driven DevSecOps release safety for cloud-native applications, AI agents, and MCP servers.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#08111f",
+  "theme_color": "#08111f",
+  "categories": ["developer-tools", "security", "productivity"],
+  "icons": [
+    {
+      "src": "/verideploy-logo.png",
+      "sizes": "1254x1254",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
