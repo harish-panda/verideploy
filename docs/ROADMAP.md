@@ -2,6 +2,10 @@
 
 Work finishes before official reviews so documentation, tests, screenshots, and recovery time remain available.
 
+**Status on 2026-09-13:** Phase 0 through Phase 6 engineering and content are complete
+ahead of the internal target dates. Product scope is frozen. Student narration, learning
+sign-offs and official-template formatting remain.
+
 ## Phase 0 — Foundation and Documentation
 
 **Target:** 2026-08-26 to 2026-09-13. Define purpose, scope, architecture, modules, stack, risks, deliverables, and working rules.
@@ -29,4 +33,3 @@ Work finishes before official reviews so documentation, tests, screenshots, and 
 ## Phase 6 — Final Proof, Report, and Viva Readiness
 
 **Target:** 2026-10-25 to 2026-11-09. Freeze features, complete tests and evidence, finish the report, record the demo, produce diagrams and slides, and rehearse recovery and viva answers.
-

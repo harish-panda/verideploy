@@ -6,7 +6,7 @@
 
 **VeriDeploy: Evidence-Driven DevSecOps Release Safety for Cloud-Native and Agentic Workloads**
 
-VeriDeploy is a final-semester project focused on preventing unsafe releases of cloud-native applications, AI agents, and MCP servers. It will combine automated security evidence, explainable release decisions, GitOps deployment, Kubernetes policy enforcement, progressive delivery, observability, and recovery.
+VeriDeploy is a final-semester project focused on preventing unsafe releases of cloud-native applications, AI agents, and MCP servers. It combines automated security evidence, explainable release decisions, GitOps deployment, progressive delivery, runtime verification and recovery in reproducible local profiles.
 
 ## Project outcome
 
@@ -15,13 +15,13 @@ VeriDeploy is a final-semester project focused on preventing unsafe releases of 
 - Generate SBOM and provenance evidence tied to the artifact digest.
 - Produce an explainable approved, warning, or blocked decision with rule-level evidence.
 - Promote approved releases through GitOps to a local Kubernetes cluster.
-- Enforce workload and release policies independently at admission time.
-- Demonstrate blue-green deployment, failure prevention, and Git-based rollback.
+- Evaluate workload and release policies before delivery and retain rule-level remediation.
+- Demonstrate rolling, canary and blue-green delivery, failure prevention and rollback.
 - Extend the platform to small AI-agent and MCP-server workloads.
 
 ## Current status
 
-Phase 0 through Phase 5 engineering are complete. The platform now applies typed application, AI-agent and MCP-server profiles, agentic policy gates, tenant quotas and PostgreSQL row-level security on top of the existing local Kubernetes delivery path. Harish's Phase 5 explanation review remains open before final report work.
+Phase 0 through Phase 6 engineering and report content are complete, and product scope is frozen. The reproducible final gate passes API, portal, Kubernetes, GitOps and PostgreSQL RLS checks. Harish's narrated backup video, learning reviews and institution-specific report formatting remain student-owned finalization.
 
 ## Start here
 
@@ -30,6 +30,19 @@ Phase 0 through Phase 5 engineering are complete. The platform now applies typed
 3. [`docs/STATUS.md`](docs/STATUS.md) — current state and immediate queue
 4. [`docs/ROADMAP.md`](docs/ROADMAP.md) — delivery phases
 5. [`docs/README.md`](docs/README.md) — complete documentation map
+6. [`docs/report/FINAL-REPORT-CONTENT.md`](docs/report/FINAL-REPORT-CONTENT.md) — final report source
+7. [`docs/operations/FINAL-DEMO.md`](docs/operations/FINAL-DEMO.md) — presentation and recovery runbook
+
+## Run the final proof
+
+With Docker Desktop active and Kubernetes context `kind-verideploy` selected:
+
+```bash
+./deploy/scripts/final-proof.sh
+```
+
+The retained result is in
+[`docs/evidence/FINAL-VERIFICATION.md`](docs/evidence/FINAL-VERIFICATION.md).
 
 ## Run the API
 

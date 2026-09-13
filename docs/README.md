@@ -3,9 +3,9 @@
 This directory is the source of truth for project scope, execution, architecture, academic deliverables, and proof.
 
 - `PROJECT.md` — purpose, problem, objectives, scope, proposed system, and demo
-- `STATUS.md` — current phase, completed work, blockers, and work queue
+- `STATUS.md` — final freeze, completed work and student-owned finalization
 - `ROADMAP.md` — phased delivery plan and gates
-- `MODULES.md` — planned modules and their purpose
+- `MODULES.md` — implemented module purposes, features and boundaries
 - `TECH-STACK.md` — concise full-stack selection and purpose
 - `requirements/` — SRS and frozen MVP boundaries
 - `architecture/README.md` — boundaries and component interactions
@@ -22,6 +22,11 @@ This directory is the source of truth for project scope, execution, architecture
 - `phases/` — deliverables, acceptance criteria, and proof by phase
 - `project-management/UNIVERSITY-TIMELINE.md` — deadlines ahead of official dates
 - `evidence/EVIDENCE-INDEX.md` — screenshots, reports, tests, and demonstrations
+- `report/FINAL-REPORT-CONTENT.md` — complete academic report source
+- `presentation/FINAL-PRESENTATION-CONTENT.md` — final slide narrative
+- `operations/FINAL-DEMO.md` — eight-minute demo, recovery path and backup-video plan
+- `viva/VIVA-GUIDE.md` — technical viva questions and answers
+- `LIMITATIONS.md` — verified limitations and future scope
 - `decisions/` — architecture decision records
 
 Update documentation with implementation. `STATUS.md` describes reality; phase files describe planned and completed work; the evidence index links claims to proof.

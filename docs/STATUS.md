@@ -1,8 +1,8 @@
 # Project Status
 
 **Last updated:** 2026-09-13
-**Current phase:** Phase 5 engineering complete; learning review pending
-**Coding status:** Phase 5 feature freeze
+**Current phase:** Phase 6 engineering and content pack complete; student-owned finalization pending
+**Coding status:** Final feature freeze
 **Development mode:** Learner-led pairing; Codex acts as senior engineer, teacher and reviewer
 **Repository:** `main`, connected to `origin`
 
@@ -14,9 +14,9 @@
 - Purpose, abstract, objectives, MVP, and demonstration defined.
 - Roadmap and university timeline established.
 - Requirements, scope, data model, lifecycle, threat model, API and portal contracts completed.
-- Eighteen architecture decisions accepted.
+- Nineteen architecture decisions accepted.
 - Resource, testing, evidence, risk and report plans completed.
-- Five version-controlled diagrams completed.
+- Six version-controlled diagrams completed.
 
 ## Phase 1 Completed So Far
 
@@ -122,11 +122,30 @@
 - Portal gate: lint, 5 component tests and production build passed
 - Live Chrome gate: 5 tests passed with retained AI-agent and MCP screenshots
 
-## Remaining Phase 5 Sign-Off
+## Phase 6 Completed
 
-- Harish completes L-20 through L-22 in `docs/learning/LEARNING-LOG.md`
-- Record one safe agent release and one blocked MCP misconfiguration explanation
-- Phase 6 starts only when explicitly authorized: final proof, report and viva readiness
+- Fail-closed seven-gate proof script covering API, portal, manifests, live kind, Argo CD,
+  PostgreSQL RLS and tracked credential hygiene
+- Final proof: 123 API tests passed, 2 skipped, 96 percent coverage; 5 portal tests,
+  lint and production build passed
+- Live cluster proof: API `1/1`, PVC `Bound`, readiness and metrics passed
+- Argo CD application proved `Synced` and `Healthy`
+- Final deployment diagram and completed evidence index
+- Complete report content source, limitations, viva guide and eight-minute demo runbook
+- Safe setup, backup, stop and explicitly destructive cleanup instructions
+- Final presentation content plus editable Figma Slides options
+- ADR 0019 freezes features and separates verified implementation from proposed extensions
+
+## Student-Owned Finalization
+
+- Harish completes L-20 through L-24 and the earlier open learning reviews in
+  `docs/learning/LEARNING-LOG.md`
+- Record the backup demonstration with Harish's own narration using
+  `docs/operations/FINAL-DEMO.md`
+- Apply `docs/report/FINAL-REPORT-CONTENT.md` to the official college template when an
+  editable copy is available
+- Rehearse the safe release, blocked release, aborted rollout, agent/MCP and tenant-isolation
+  explanations without changing frozen product scope
 
 ## Remaining Phase 2 Sign-Off
 
@@ -141,12 +160,14 @@
 
 ## Blockers
 
-- Formal college report template has not been provided as an editable document.
+- Final institution-specific report formatting cannot be verified until the editable college
+  template is provided.
 
 ## Next Authorized Work
 
-Do not add Phase 6 features. Rehearse the Phase 5 profile, policy and tenant-isolation
-explanation; retain one agent and one MCP proof set.
+Do not add product features. Only defect fixes, claim corrections, report-template fitting,
+student learning sign-offs, presentation rehearsal and evidence retention are authorized
+inside the final freeze.
 
 ## Phase 0 Result
 

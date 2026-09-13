@@ -171,3 +171,27 @@ This is a living record. A concept is marked complete only after Harish implemen
 - **Observed migration recovery:** The Compose database predated Alembic. It was dumped to `.local/backups/compose-pre-phase5-20260913.dump`, verified against migration `0001`, stamped at that exact baseline, upgraded to `0008` and checked directly before the API proof continued.
 - **Observed routing issue:** A host Uvicorn listener and Docker both exposed port 8000. The PostgreSQL browser proof pinned the portal proxy to Docker on `[::1]:8000` and then confirmed agent/MCP rows in PostgreSQL.
 - **Practice:** Set a one-project quota, reproduce `409`, run the PostgreSQL RLS test and explain why the table owner must not be the production app role.
+
+## Phase 6
+
+### L-23 Reproducible Final Proof
+
+- **Status:** Ready for Harish review - the seven-gate proof passes
+- **Purpose:** Explain the difference between a feature claim, a test, live operational proof
+  and a limitation.
+- **Files:** `deploy/scripts/final-proof.sh`, `docs/evidence/FINAL-VERIFICATION.md`,
+  `docs/evidence/EVIDENCE-INDEX.md`
+- **Practice:** Run the final proof, explain why it checks the Kubernetes context first,
+  identify which gates are unit, integration, browser and live-system evidence, and state
+  what the result does not prove.
+
+### L-24 Demo, Report and Viva Defense
+
+- **Status:** Ready for Harish review - content pack exists; narration remains student-owned
+- **Purpose:** Present the system as one evidence-to-outcome story without overstating
+  deferred technology.
+- **Files:** `docs/report/FINAL-REPORT-CONTENT.md`, `docs/operations/FINAL-DEMO.md`,
+  `docs/viva/VIVA-GUIDE.md`, `docs/LIMITATIONS.md`
+- **Practice:** Rehearse the eight-minute demo, answer ten randomly selected viva questions,
+  record the backup video and explain why OPA, Kyverno, full observability, cloud deployment
+  and physical tenant isolation remain future work.

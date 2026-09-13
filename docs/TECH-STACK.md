@@ -1,21 +1,46 @@
-# Proposed Technology Stack
+# Technology Stack
 
-- **Frontend:** Next.js, TypeScript, Tailwind CSS, accessible component primitives
-- **API:** Python 3.13, FastAPI, Pydantic, SQLAlchemy, Alembic
-- **Portal:** React 19, TypeScript 6, Vite 8, Lucide, semantic CSS design tokens
-- **Portal testing:** Vitest, Testing Library, Playwright with installed Chrome
-- **Workers:** Python workers with Redis-backed processing; library chosen through an ADR
-- **Database:** PostgreSQL with tenant scoping and selected row-level security
-- **Authentication:** OIDC/OAuth 2.1; local provider chosen during planning
+This page separates the verified implementation from future production extensions.
+
+## Verified Implementation
+
+- **Frontend:** React 19, TypeScript, Vite, semantic CSS design tokens, Lucide icons
+- **Frontend testing:** Vitest, Testing Library, Playwright, ESLint
+- **API:** Python 3.12, FastAPI, Pydantic
+- **Data access:** SQLAlchemy and Alembic migrations
+- **Databases:** persistent local SQLite and PostgreSQL 17 compatibility/RLS profile
+- **Background work:** database-backed jobs with a local dispatcher
 - **Containers:** Docker and Docker Compose
-- **Local Kubernetes:** kind with a resource-limited initial configuration
-- **CI/CD:** GitHub Actions
-- **GitOps/delivery:** Argo CD and Argo Rollouts
-- **Policy:** OPA/Rego for release decisions; Kyverno for admission policies
-- **Supply chain:** Syft, Trivy, Gitleaks, Cosign, CycloneDX or SPDX
-- **Observability:** OpenTelemetry, Prometheus, Grafana, and optional Loki
-- **Testing:** Pytest, integration/contract tests, Playwright, policy tests, and isolation tests
-- **Infrastructure:** Terraform for optional cloud extension; Helm/Kustomize for Kubernetes
-- **Documentation:** Markdown, Mermaid-compatible diagrams, ADRs, OpenAPI, and generated evidence
+- **Local Kubernetes:** kind with resource quotas, probes, limits and persistent storage
+- **Declarative deployment:** Kustomize
+- **GitOps:** Argo CD v3.5.2 with read-only private-repository access
+- **Progressive delivery:** Argo Rollouts v1.10.0 with rolling, canary and blue-green examples
+- **CI:** GitHub Actions with least-privilege workflow permissions
+- **Supply-chain evidence contracts:** Syft CycloneDX, Trivy JSON, Gitleaks JSON, Cosign verification and SLSA provenance
+- **Policy:** deterministic, versioned Python rules with named results and remediation
+- **Metrics:** Prometheus-compatible HTTP metrics without a bundled Prometheus server
+- **Testing:** Pytest, integration tests, migration tests, RLS tests, browser tests and manifest contract checks
+- **Documentation:** Markdown, Mermaid diagrams, ADRs, OpenAPI and retained evidence
 
-The MVP uses a modular monolith. Microservices are a future scaling choice, not a semester requirement.
+## Why This Stack Fits the Project
+
+The modular monolith keeps the semester build understandable on an 18 GB RAM Mac while
+still demonstrating production-oriented boundaries. PostgreSQL proves database isolation,
+but SQLite preserves a low-risk presentation profile. kind, Argo CD and Argo Rollouts
+provide cloud-native behavior without requiring a paid cloud account.
+
+## Planned or Deferred Extensions
+
+These are not part of the verified implementation and must not be presented as completed:
+
+- External OIDC/OAuth identity provider
+- Redis or another distributed job broker
+- OPA/Rego and Kyverno policy enforcement
+- OpenTelemetry collection, Prometheus server, Grafana and Loki
+- Terraform and a public-cloud deployment profile
+- Hosted artifact registry and hosted scanner execution
+- Physical tenant isolation with separate databases, namespaces or clusters
+- High-availability control-plane deployment
+
+Each extension needs its own threat model, resource budget and acceptance proof before it
+can replace a current verified claim.
