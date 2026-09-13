@@ -39,4 +39,6 @@ the portal. The reproducible local proof is:
 ```
 
 The proof includes cluster bootstrap, image loading, PVC binding, rollout output,
-readiness, Prometheus metrics and the rollback procedure in `deploy/README.md`.
+readiness, Prometheus metrics, the pinned Argo CD controller/UI and the rollback
+procedure in `deploy/README.md`. The retained command transcript is
+`docs/evidence/PHASE-3-KUBERNETES-PROOF.md`.

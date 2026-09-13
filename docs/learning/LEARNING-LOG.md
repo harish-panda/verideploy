@@ -110,14 +110,14 @@ This is a living record. A concept is marked complete only after Harish implemen
 
 ### L-15 Kubernetes Desired State and GitOps Reconciliation
 
-- **Status:** In progress - kind, Kustomize, local image loading and Argo CD application manifest exist
+- **Status:** In progress - kind, Kustomize and local image loading are proved; Argo CD v3.5.2 and its UI are live, while private-repository sync waits for the read-only deploy key
 - **Purpose:** Understand how an approved release becomes a digest-pinned desired state, how Kustomize composes an environment overlay, and how a GitOps controller reports sync without granting the portal cluster-admin access.
 - **Files:** `deploy/kind/cluster.yaml`, `deploy/kustomize/`, `deploy/argocd/application.yaml`, `deploy/scripts/`
 - **Practice:** Render the overlay, explain the namespace/quota/PVC/Deployment/Service relationship, load the local image into kind, and describe the difference between desired state, reconciliation and observed state.
 
 ### L-16 Runtime Verification and Resource-Conscious Operations
 
-- **Status:** In progress - rollout, readiness, image-digest and telemetry checks are implemented and proved locally
+- **Status:** In progress - rollout, readiness, image-digest and telemetry checks are proved locally and their command output is retained for the final report
 - **Purpose:** Understand why a successful Kubernetes rollout is not sufficient release evidence, how probes and resource requests protect a small cluster, and how degraded evidence supports safe recovery.
 - **Files:** `apps/api/src/verideploy/domain/service.py`, `apps/api/src/verideploy/main.py`, `deploy/kustomize/base/deployment.yaml`, `deploy/scripts/verify-local.sh`, `deploy/scripts/rollback-local.sh`
 - **Practice:** Run the verification script, explain each metric, intentionally fail a check through the API test fixture, and rehearse `kubectl rollout undo` followed by readiness verification.

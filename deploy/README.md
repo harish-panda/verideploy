@@ -23,14 +23,31 @@ works when Docker Desktop does not route NodePorts to localhost.
 
 ## GitOps path
 
-Install Argo CD in the cluster using the version approved for the demonstration, then
-apply `deploy/argocd/application.yaml`. Argo CD pulls `main`, renders
+Install the pinned Argo CD non-HA presentation profile, then apply
+`deploy/argocd/application.yaml`. Argo CD pulls `main`, renders
 `deploy/kustomize/overlays/local`, and reports sync and health in its Application view.
-The repository URL is public-read only; no cluster credential is stored in GitHub.
+The repository is private, so configure a repository-scoped read-only deploy key in
+Argo CD. Never reuse a personal SSH key and never commit the deploy key.
 
 ```bash
+./deploy/scripts/install-argocd.sh
 kubectl apply -f deploy/argocd/application.yaml
 kubectl -n argocd get application verideploy-local
+```
+
+Open the local UI without exposing it beyond the Mac:
+
+```bash
+kubectl -n argocd port-forward service/argocd-server 18081:443
+```
+
+Visit `https://127.0.0.1:18081`. The development certificate produces a local browser
+warning. Retrieve the initial admin password only when needed and do not save it in the
+repository or report:
+
+```bash
+kubectl -n argocd get secret argocd-initial-admin-secret \
+  -o jsonpath='{.data.password}' | base64 --decode
 ```
 
 ## Delivery proof
@@ -46,9 +63,9 @@ kubectl -n argocd get application verideploy-local
 ## Resource profile
 
 The cluster has one control-plane node. The Phase 4 application quota is 500m requested CPU,
-1 GiB requested memory, 1.5 CPU limit, 2 GiB memory limit and twelve pods. Argo CD,
-Prometheus and other add-ons are optional profiles because running every service
-continuously is unnecessary on an 18 GB laptop.
+1 GiB requested memory, 1.5 CPU limit, 2 GiB memory limit and twelve pods. Argo CD v3.5.2
+is the pinned non-HA presentation profile. It can be removed or stopped outside rehearsals
+because running every add-on continuously is unnecessary on an 18 GB laptop.
 
 Phase 4 canary, blue-green, analysis and rollback procedures are in
 `docs/operations/PROGRESSIVE-DELIVERY.md`.

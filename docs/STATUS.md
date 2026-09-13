@@ -67,16 +67,17 @@
 - Resource-limited kind cluster configuration for one control-plane node
 - Kustomize base and local overlay with namespace, quota, PVC, API Deployment, NodePort Service and Prometheus scrape annotations
 - Argo CD Application manifest pointing to the Git-managed local overlay with safe non-pruning sync
+- Pinned Argo CD v3.5.2 non-HA profile installed with seven ready components and a verified local HTTPS UI endpoint
 - Build, kind-load, apply, verify and rollback scripts
 - Real local proof: kind cluster ready, image loaded, PVC bound, API rollout `1/1`, readiness and metrics successful
+- Final-report transcript retains rollout, PVC, readiness and label-free metrics output
 - Portal GitOps/runtime panel and safe-scenario delivery flow
 - Docker image corrected to include Alembic configuration and migrations for first-boot schema creation
 
 ## Remaining Phase 3 Sign-Off
 
 - Harish completes the Phase 3 explanation review in `docs/learning/LEARNING-LOG.md`
-- Install Argo CD only if the presentation requires live sync UI; the manifest and local Kustomize proof are already retained
-- Capture the `kubectl` rollout, PVC, readiness and metrics output for the final report
+- Add the generated repository-scoped read-only deploy key to the private GitHub repository, then capture the Argo CD Application `Synced` and `Healthy` result
 - Phase 4 engineering is already complete; this review remains a learner-owned documentation gate
 
 ## Phase 4 Completed

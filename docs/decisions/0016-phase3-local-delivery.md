@@ -33,12 +33,15 @@ tenant or secret exposure.
 - The PVC preserves the presentation database across pod restarts and image rebuilds.
 - The bounded rollout and probes make failure visible, while `rollout undo` provides a
   simple recovery demonstration.
-- Argo CD is represented as a declarative integration point; installing it is optional
-  because kind resource usage is constrained.
+- Argo CD v3.5.2 is installed as a pinned non-HA presentation profile. It remains an
+  on-demand add-on because kind resource usage is constrained.
+- The private GitHub source uses a repository-scoped read-only deploy key. Personal SSH
+  credentials are not copied into the cluster.
 - Production concerns such as multi-node scheduling, external secret stores, signed
   Git commits and tenant-aware metrics remain Phase 4-6 hardening work.
 
 ## Verification
 
-See `deploy/README.md`, `deploy/scripts/verify-local.sh`, `apps/api/tests/test_deployments.py`,
-and evidence entries E-0301 through E-0303.
+See `deploy/README.md`, `deploy/scripts/install-argocd.sh`,
+`deploy/scripts/verify-local.sh`, `apps/api/tests/test_deployments.py`, and evidence
+entries E-0301 through E-0305.

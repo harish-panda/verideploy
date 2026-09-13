@@ -2,7 +2,7 @@
 
 ## Test Boundary
 
-These tests execute real HTTP requests through FastAPI routing, Pydantic validation, identity dependencies, domain services and a real isolated SQLite database. They cover the Phase 1 control-plane boundary, Phase 2 supply-chain evidence, Phase 3 delivery, Phase 4 progressive decisions and Phase 5 agentic/tenant controls. Separate integration proof covers PostgreSQL RLS and Argo Rollouts in kind. They do not prove a live Argo CD controller or external scanner availability.
+These tests execute real HTTP requests through FastAPI routing, Pydantic validation, identity dependencies, domain services and a real isolated SQLite database. They cover the Phase 1 control-plane boundary, Phase 2 supply-chain evidence, Phase 3 delivery, Phase 4 progressive decisions and Phase 5 agentic/tenant controls. Separate integration proof covers PostgreSQL RLS, Argo Rollouts and the Argo CD controller/UI in kind. Automated tests do not prove external scanner availability.
 
 ## Covered Cases
 
