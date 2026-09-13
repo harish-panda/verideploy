@@ -68,6 +68,7 @@
 - Kustomize base and local overlay with namespace, quota, PVC, API Deployment, NodePort Service and Prometheus scrape annotations
 - Argo CD Application manifest pointing to the Git-managed local overlay with safe non-pruning sync
 - Pinned Argo CD v3.5.2 non-HA profile installed with seven ready components and a verified local HTTPS UI endpoint
+- Live private-repository reconciliation proved `Synced`, `Healthy` and `Succeeded` at Git revision `f9b7de0`
 - Build, kind-load, apply, verify and rollback scripts
 - Real local proof: kind cluster ready, image loaded, PVC bound, API rollout `1/1`, readiness and metrics successful
 - Final-report transcript retains rollout, PVC, readiness and label-free metrics output
@@ -77,7 +78,6 @@
 ## Remaining Phase 3 Sign-Off
 
 - Harish completes the Phase 3 explanation review in `docs/learning/LEARNING-LOG.md`
-- Add the generated repository-scoped read-only deploy key to the private GitHub repository, then capture the Argo CD Application `Synced` and `Healthy` result
 - Phase 4 engineering is already complete; this review remains a learner-owned documentation gate
 
 ## Phase 4 Completed

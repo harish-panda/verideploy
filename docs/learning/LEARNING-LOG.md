@@ -110,7 +110,7 @@ This is a living record. A concept is marked complete only after Harish implemen
 
 ### L-15 Kubernetes Desired State and GitOps Reconciliation
 
-- **Status:** In progress - kind, Kustomize and local image loading are proved; Argo CD v3.5.2 and its UI are live, while private-repository sync waits for the read-only deploy key
+- **Status:** In progress - kind, Kustomize and local image loading are proved; Argo CD v3.5.2 reconciled the private repository through a read-only deploy key and reported `Synced` and `Healthy`
 - **Purpose:** Understand how an approved release becomes a digest-pinned desired state, how Kustomize composes an environment overlay, and how a GitOps controller reports sync without granting the portal cluster-admin access.
 - **Files:** `deploy/kind/cluster.yaml`, `deploy/kustomize/`, `deploy/argocd/application.yaml`, `deploy/scripts/`
 - **Practice:** Render the overlay, explain the namespace/quota/PVC/Deployment/Service relationship, load the local image into kind, and describe the difference between desired state, reconciliation and observed state.

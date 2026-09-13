@@ -31,6 +31,24 @@ Content-Type: text/plain; charset=utf-8
 ok
 ```
 
+## GitOps Reconciliation
+
+The private GitHub repository authorizes only the generated repository-scoped read-only
+deploy key. Argo CD pulled `main`, rendered the local Kustomize overlay and reconciled it:
+
+```text
+application=verideploy-local
+revision=f9b7de046d0cc2f6ea71ed7d8cbffcd38caf0132
+sync=Synced
+health=Healthy
+operation=Succeeded
+message=successfully synced (all tasks run)
+```
+
+This separates delivery duties: GitHub stores desired state, Argo CD has read-only source
+access, and the in-cluster controller performs reconciliation. No personal SSH key or
+cluster credential is stored in the repository.
+
 ## Deployment Rollout
 
 ```text
@@ -81,5 +99,6 @@ tenant context.
 kubectl -n argocd port-forward service/argocd-server 18081:443
 ```
 
-The Argo CD Application requires the private GitHub repository's read-only deploy key
-before its sync and health result can be captured.
+The Argo CD Application should report `Synced` and `Healthy` before a presentation. A
+different revision, repository authentication error or degraded health must be investigated
+instead of being hidden or manually relabeled.
