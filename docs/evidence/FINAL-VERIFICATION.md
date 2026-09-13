@@ -1,7 +1,10 @@
 # Phase 6 Final Verification
 
 **Date:** 2026-09-13  
-**Tested commit:** `84ae14b353064f574c79fb56e6647cce83b85449`  
+**Initial implementation proof:** `84ae14b353064f574c79fb56e6647cce83b85449`
+
+**Frozen Phase 6 pack rerun:** `0a5cf706b1597d62607b3fe1c46bf44e331344e7`
+
 **Kubernetes context:** `kind-verideploy`  
 **Command:** `./deploy/scripts/final-proof.sh`
 
@@ -15,7 +18,7 @@ cluster unless the active context is exactly `kind-verideploy`.
 ### 1. API quality and tests
 
 - Ruff lint passed.
-- Ruff format check passed for 123 files.
+- Ruff format check passed for 125 files in the frozen Phase 6 pack rerun.
 - Pytest result: 123 passed, 2 skipped, 12 warnings.
 - Statement coverage: 96 percent across 1,812 statements.
 
