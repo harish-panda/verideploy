@@ -15,6 +15,7 @@ Freeze scope and turn the system into reproducible academic and interview eviden
 - [x] Architecture, sequence, deployment, state, data and schedule diagrams
 - [x] Completed evidence index
 - [x] Final report content
+- [x] Plain-language requested report sections and UML analysis diagrams
 - [x] Demo script and recovery path
 - [x] Backup video shot list
 - [x] Final presentation content and editable Figma Slides options

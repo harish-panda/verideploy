@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-09-14
+**Last updated:** 2026-09-16
 **Current phase:** Phase 6 engineering and content pack complete; student-owned finalization pending
 **Coding status:** Final feature freeze restored after the explicitly requested three-workload extension
 **Development mode:** Learner-led pairing; Codex acts as senior engineer, teacher and reviewer
@@ -132,6 +132,7 @@
 - Argo CD application proved `Synced` and `Healthy`
 - Final deployment diagram and completed evidence index
 - Complete report content source, limitations, viva guide and eight-minute demo runbook
+- Plain-language abstract, introduction, requirements analysis with UML diagrams, and module descriptions in `docs/report/REQUESTED-SECTIONS.md`
 - Safe setup, backup, stop and explicitly destructive cleanup instructions
 - Final presentation content plus editable Figma Slides options
 - ADR 0019 freezes features and separates verified implementation from proposed extensions
