@@ -30,8 +30,26 @@ Open:
 - Agent OpenAPI: `http://127.0.0.1:8001/docs`
 - MCP Streamable HTTP endpoint: `http://127.0.0.1:8002/mcp`
 
-In the portal, find **Live workload lab**, select **Check services**, then select
-**Run agent + MCP**. A successful result shows:
+## Without Docker (development)
+
+Run each command in its own terminal from the repository root. Start the MCP server before
+the agent, because the agent connects to it on startup checks:
+
+```bash
+.venv/bin/uvicorn verideploy.main:app --app-dir apps/api/src --port 8000 --reload
+.venv/bin/uvicorn verideploy.demo_workloads.mcp_server:app --app-dir apps/api/src --port 8002
+VERIDEPLOY_MCP_URL=http://127.0.0.1:8002/mcp \
+  .venv/bin/uvicorn verideploy.demo_workloads.agent:app --app-dir apps/api/src --port 8001
+cd apps/portal && npm run dev
+```
+
+The Vite dev server proxies `/agent` to port 8001. The portal's **Services** page shows these
+same commands, only for whichever services are offline.
+
+## What to Show
+
+In the portal, open **Services**. It checks all three services when the page opens; select
+**Check services** to re-check. Then select **Ask the agent**. A successful result shows:
 
 - Three `ready` services
 - MCP protocol `2026-07-28`

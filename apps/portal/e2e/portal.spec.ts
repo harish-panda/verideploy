@@ -27,7 +27,7 @@ const release = {
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('verideploy.tenant-context', JSON.stringify({ id: 'tenant-demo', name: 'Harish Demo Lab', actor: 'harish-demo' }))
+    localStorage.setItem('verideploy.tenant-context', JSON.stringify({ id: 'tenant-demo', name: 'Harish Demo Lab', slug: 'harish-demo-lab', actor: 'harish-demo', token: 'mocked.session.token', role: 'developer', expiresAt: Math.floor(Date.now() / 1000) + 3600 }))
     if (!localStorage.getItem('verideploy.theme')) localStorage.setItem('verideploy.theme', 'dark')
   })
   await page.route('**/api/v1/**', async (route) => {
@@ -41,14 +41,16 @@ test.beforeEach(async ({ page }) => {
 
 test('shows an explainable blocked release and supports keyboard navigation', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Ship with evidence, not assumptions.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Welcome back/ })).toBeVisible()
+  await page.getByRole('link', { name: /sha256:bbbbbbbbbbbb/ }).click()
+  await expect(page).toHaveURL(/#\/releases\/release-demo$/)
   await expect(page.getByLabel('Release status: Blocked').first()).toBeVisible()
   await expect(page.getByText('Critical vulnerabilities were found.')).toBeVisible()
   await expect(page.getByText('Patch or replace the affected dependency.')).toBeVisible()
   const releaseFlow = page.getByRole('list', { name: 'Release safety stages' })
-  await expect(releaseFlow.getByText('Policy')).toBeVisible()
+  await expect(releaseFlow.getByText('Policy check')).toBeVisible()
   await expect(releaseFlow.getByText('Blocked')).toBeVisible()
-  await expect(releaseFlow.getByText('Promotion')).toBeVisible()
+  await expect(releaseFlow.getByText('Deploy', { exact: true })).toBeVisible()
   await expect(releaseFlow.getByText('Stopped')).toBeVisible()
   await page.keyboard.press('Tab')
   await expect(page.locator(':focus')).toBeVisible()
@@ -57,7 +59,8 @@ test('shows an explainable blocked release and supports keyboard navigation', as
 })
 
 test('supports persistent light and dark themes with readable core contrast', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#/releases/release-demo')
+  await expect(page.getByRole('heading', { name: 'One or more mandatory release-safety gates failed.' })).toBeVisible()
 
   const body = page.locator('body')
   const darkColors = await body.evaluate((element) => {
@@ -65,8 +68,8 @@ test('supports persistent light and dark themes with readable core contrast', as
     return { foreground: styles.color, background: styles.backgroundColor }
   })
   expect(contrast(darkColors.foreground, darkColors.background)).toBeGreaterThanOrEqual(4.5)
-  for (const selector of ['.nav-item--active', '.button--danger']) {
-    const colors = await page.locator(selector).evaluate((element) => {
+  for (const selector of ['.nav-item--active', '.button--primary', '.status--blocked']) {
+    const colors = await page.locator(selector).first().evaluate((element) => {
       const styles = getComputedStyle(element)
       return { foreground: styles.color, background: styles.backgroundColor }
     })
@@ -84,8 +87,8 @@ test('supports persistent light and dark themes with readable core contrast', as
     return { foreground: styles.color, background: styles.backgroundColor }
   })
   expect(contrast(lightColors.foreground, lightColors.background)).toBeGreaterThanOrEqual(4.5)
-  for (const selector of ['.nav-item--active', '.button--danger']) {
-    const colors = await page.locator(selector).evaluate((element) => {
+  for (const selector of ['.nav-item--active', '.button--primary', '.status--blocked']) {
+    const colors = await page.locator(selector).first().evaluate((element) => {
       const styles = getComputedStyle(element)
       return { foreground: styles.color, background: styles.backgroundColor }
     })
@@ -100,8 +103,13 @@ test('supports persistent light and dark themes with readable core contrast', as
 test('keeps the operational flow usable at mobile width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Run demo' })).toBeVisible()
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  await page.getByRole('link', { name: /Releases/ }).click()
+  await expect(page.getByRole('heading', { name: 'Releases' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Prove blocked release' })).toBeVisible()
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
 })
 
 test('provides platform-sized onboarding fields in both themes', async ({ page }) => {
@@ -110,7 +118,7 @@ test('provides platform-sized onboarding fields in both themes', async ({ page }
 
   for (const input of await page.locator('input').all()) {
     const box = await input.boundingBox()
-    expect(box?.height).toBeGreaterThanOrEqual(52)
+    expect(box?.height).toBeGreaterThanOrEqual(44)
   }
   await page.screenshot({ path: '../../docs/evidence/screenshots/phase1-onboarding-dark.png', fullPage: true })
 

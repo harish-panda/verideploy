@@ -5,6 +5,11 @@ import type {
   AuditEvent,
   BackgroundJob,
   Deployment,
+  LoginResponse,
+  NewMember,
+  NewOrganization,
+  Organization,
+  PortalUser,
   ProgressiveRollout,
   Release,
   ReleaseDetail,
@@ -27,10 +32,11 @@ async function request<T>(path: string, init: RequestInit = {}, context?: Tenant
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
   if (init.body) headers.set('Content-Type', 'application/json')
-  if (context) {
+  if (context?.token) headers.set('Authorization', `Bearer ${context.token}`)
+  else if (context) {
     headers.set('X-Tenant-ID', context.id)
     headers.set('X-Actor-ID', context.actor)
-    headers.set('X-Role', 'developer')
+    headers.set('X-Role', context.role ?? 'developer')
   }
   const response = await fetch(`${API_BASE}${path}`, { ...init, headers })
   if (!response.ok) {
@@ -39,16 +45,76 @@ async function request<T>(path: string, init: RequestInit = {}, context?: Tenant
     const message = typeof detail === 'string' ? detail : detail?.message
     throw new ApiError(message ?? `Request failed with status ${response.status}`, response.status)
   }
+  if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
 
-export async function createTenant(name: string, slug: string): Promise<TenantContext> {
-  const tenant = await request<{ id: string; name: string }>('/tenants', {
-    method: 'POST',
-    body: JSON.stringify({ name, slug }),
-  })
-  return { id: tenant.id, name: tenant.name, actor: 'harish-demo' }
+function toContext(session: LoginResponse): TenantContext {
+  return {
+    id: session.tenant_id,
+    name: session.tenant_name,
+    slug: session.tenant_slug,
+    actor: session.actor_id,
+    displayName: session.display_name,
+    token: session.access_token,
+    role: session.role,
+    expiresAt: session.expires_at,
+  }
 }
+
+export async function signIn(tenantSlug: string, email: string, password: string): Promise<TenantContext> {
+  const session = await request<LoginResponse>('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ tenant_slug: tenantSlug, email, password }),
+  })
+  return toContext(session)
+}
+
+export const isSessionExpired = (context: TenantContext) =>
+  context.expiresAt !== undefined && context.expiresAt * 1000 <= Date.now()
+
+export const listUsers = (context: TenantContext) => request<PortalUser[]>('/users', {}, context)
+
+export const createUser = (context: TenantContext, member: NewMember) =>
+  request<PortalUser>(
+    '/users',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        email: member.email,
+        display_name: member.displayName,
+        password: member.password,
+        role: member.role,
+      }),
+    },
+    context,
+  )
+
+export const listOrganizations = (context: TenantContext) =>
+  request<Organization[]>('/organizations', {}, context)
+
+export const createOrganization = (context: TenantContext, organization: NewOrganization) =>
+  request<Organization>(
+    '/organizations',
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        name: organization.name,
+        slug: organization.slug,
+        admin_name: organization.adminName,
+        admin_email: organization.adminEmail,
+        admin_password: organization.adminPassword,
+      }),
+    },
+    context,
+  )
+
+export const changePassword = (context: TenantContext, currentPassword: string, newPassword: string) =>
+  request<void>(
+    '/auth/password',
+    { method: 'POST', body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) },
+    context,
+  )
 
 export const listReleases = (context: TenantContext) => request<Release[]>('/releases', {}, context)
 

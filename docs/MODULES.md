@@ -8,8 +8,9 @@ not independently deployed microservices.
 **Purpose:** Identify the actor and tenant, authorize operations and prevent cross-tenant
 data access.
 
-**Features:** Signed local bearer claims, role checks, tenant context, ownership filters,
-tenant quotas, non-leaking not-found behavior and PostgreSQL row-level-security proof.
+**Features:** Tenant users with scrypt-hashed passwords, sign-up and sign-in that issue signed
+local bearer claims, tenant-admin member management, role checks, tenant context, ownership
+filters, tenant quotas, non-leaking not-found behavior and PostgreSQL row-level-security proof.
 
 ## 2. Project and Workload Registry
 

@@ -63,7 +63,27 @@ python3 -m venv .venv
 .venv/bin/uvicorn verideploy.main:app --app-dir apps/api/src --reload
 ```
 
-Open `http://localhost:8000/docs` for the interactive API contract. Protected Phase 1 routes currently require `X-Tenant-ID` and `X-Actor-ID` development headers; this is not the final authentication mechanism.
+Open `http://localhost:8000/docs` for the interactive API contract.
+
+Accounts are per-organization users with scrypt-hashed passwords. There is no public sign-up:
+a super admin (`platform_admin`) creates each organization and its first admin through
+`POST /api/v1/organizations`, and organization admins add members through
+`POST /api/v1/users`. `POST /api/v1/auth/login` exchanges an organization short name, email and
+password for a signed HS256 bearer token carrying the stored role, and
+`POST /api/v1/auth/password` changes a password.
+
+**Default super admin (development only):**
+
+| Organization | Email | Password |
+| --- | --- | --- |
+| `verideploy` | `admin@verideploy.local` | `VeriDeploy@Admin2026` |
+
+It is created on first startup. Change the password under **Settings** after signing in.
+Outside `development`, no default is used: set `VERIDEPLOY_BOOTSTRAP_ADMIN_PASSWORD`, and the API
+refuses to start until `VERIDEPLOY_OIDC_HS256_SECRET` is changed. In `development`, protected
+routes also still accept `X-Tenant-ID`, `X-Actor-ID` and `X-Role` headers for scripts and tests.
+This is not an external identity provider; see ADR 0022 and
+[ADR 0024](docs/decisions/0024-admin-created-organizations.md).
 
 Release creation also requires an `Idempotency-Key` header. Reuse the same key only when retrying the identical request; generate a new key for a new intended release.
 
@@ -110,7 +130,12 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`. The Vite development proxy connects to the API at `127.0.0.1:8000`. To run the containerized PostgreSQL, API and production-built portal together, use `docker compose up --build` and open `http://127.0.0.1:3000`.
+Open `http://localhost:5173`. The Vite development proxy connects to the API at
+`127.0.0.1:8000`. Sign in with the default super admin above, create an organization under
+**Organizations**, then sign in as that organization's admin; admins add teammates under
+**Members**. The portal has routed pages for Overview, Releases, each release,
+the Audit log, the Runtime lab and Settings; demonstration scenarios are in the top-bar
+**Run scenario** menu. The session token is kept in this browser and expires after one hour. To run the containerized PostgreSQL, API and production-built portal together, use `docker compose up --build` and open `http://127.0.0.1:3000`.
 
 To use the API running in kind instead, start the portal with:
 

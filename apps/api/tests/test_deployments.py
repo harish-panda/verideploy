@@ -1,5 +1,5 @@
 import pytest
-from conftest import upload_supply_chain_evidence
+from conftest import PLATFORM_HEADERS, upload_supply_chain_evidence
 
 
 def approve_release(client, headers, release):
@@ -173,7 +173,9 @@ def test_deployment_is_tenant_isolated(client, headers, release):
     approve_release(client, headers, release)
     deployment = create_deployment(client, headers, release).json()
     beta = client.post(
-        "/api/v1/tenants", json={"slug": "deploy-beta", "name": "Deploy Beta"}
+        "/api/v1/tenants",
+        headers=PLATFORM_HEADERS,
+        json={"slug": "deploy-beta", "name": "Deploy Beta"},
     ).json()
     beta_headers = {"X-Tenant-ID": beta["id"], "X-Actor-ID": "beta-viewer", "X-Role": "viewer"}
 

@@ -1,6 +1,7 @@
 from copy import deepcopy
 
 import pytest
+from conftest import PLATFORM_HEADERS
 from verideploy.supply_chain.normalizers import canonical_report_hash
 
 
@@ -141,7 +142,9 @@ def test_ci_identity_can_submit_but_viewer_cannot(client, headers, release):
 
 
 def test_other_tenant_cannot_attach_sbom_to_release(client, release):
-    beta = client.post("/api/v1/tenants", json={"slug": "sbom-beta", "name": "SBOM Beta"}).json()
+    beta = client.post(
+        "/api/v1/tenants", headers=PLATFORM_HEADERS, json={"slug": "sbom-beta", "name": "SBOM Beta"}
+    ).json()
     beta_headers = {"X-Tenant-ID": beta["id"], "X-Actor-ID": "beta-ci", "X-Role": "ci_identity"}
 
     response = submit_sbom(client, beta_headers, release)

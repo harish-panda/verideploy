@@ -22,6 +22,7 @@ DOMAIN_TABLES = {
     "rollout_analyses",
     "rollout_events",
     "tenant_controls",
+    "users",
 }
 
 
@@ -34,7 +35,7 @@ def test_initial_migration_upgrade_downgrade_and_reupgrade(tmp_path):
     assert DOMAIN_TABLES <= set(inspect(engine).get_table_names())
     with engine.connect() as connection:
         revision = connection.scalar(text("SELECT version_num FROM alembic_version"))
-        assert revision == "0008_agentic_tenant_hardening"
+        assert revision == "0009_tenant_users"
         assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
 
     command.downgrade(config, "base")

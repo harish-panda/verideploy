@@ -1,16 +1,30 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Response
 from sqlalchemy import text
 
 from verideploy.api.routes import router
-from verideploy.database import engine
+from verideploy.config import get_settings
+from verideploy.database import SessionLocal, engine
+from verideploy.domain.service import ensure_bootstrap_admin
 from verideploy.migrations import upgrade_database
+
+logger = logging.getLogger("verideploy")
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    settings = get_settings()
+    settings.assert_safe_for_environment()
     upgrade_database()
+    with SessionLocal() as session:
+        if ensure_bootstrap_admin(session):
+            logger.warning(
+                "Seeded platform admin %s in organization '%s'; change its password.",
+                settings.bootstrap_admin_email,
+                settings.bootstrap_org_slug,
+            )
     yield
 
 

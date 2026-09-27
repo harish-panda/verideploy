@@ -3,10 +3,10 @@ import type { ReleaseState } from '../types'
 
 const labels: Record<ReleaseState, string> = {
   approved: 'Approved',
-  warning: 'Review warning',
+  warning: 'Needs review',
   blocked: 'Blocked',
-  evaluating: 'Evaluating',
-  evidence_pending: 'Evidence pending',
+  evaluating: 'Checking',
+  evidence_pending: 'Waiting for scans',
 }
 
 export function StatusBadge({ state }: { state: ReleaseState }) {

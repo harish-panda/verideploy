@@ -1,9 +1,16 @@
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
-from verideploy.domain.enums import EvidenceKind, EvidenceStatus, WorkloadType
+from verideploy.domain.enums import EvidenceKind, EvidenceStatus, Role, WorkloadType
 from verideploy.domain.workload_profiles import validate_workload_profile
 
 
@@ -21,6 +28,87 @@ class TenantRead(ORMModel):
     slug: str
     name: str
     created_at: datetime
+
+
+TENANT_SLUG_PATTERN = r"^[a-z0-9][a-z0-9-]{1,62}$"
+# Deliberately loose: the address is an account identifier here, not a delivery target.
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+def normalize_email(value: object) -> object:
+    return value.strip().lower() if isinstance(value, str) else value
+
+
+Password = Annotated[str, Field(min_length=12, max_length=128)]
+Email = Annotated[
+    str, BeforeValidator(normalize_email), Field(max_length=120, pattern=EMAIL_PATTERN)
+]
+# Members can be given any tenant role except the cross-tenant platform role; CI
+# identities authenticate with signed tokens, not passwords.
+MemberRole = Literal[Role.TENANT_ADMIN, Role.DEVELOPER, Role.APPROVER, Role.VIEWER]
+
+
+class OrganizationCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    slug: str = Field(pattern=TENANT_SLUG_PATTERN)
+    admin_name: str = Field(min_length=1, max_length=120)
+    admin_email: Email
+    admin_password: Password
+
+
+class OrganizationRead(ORMModel):
+    id: str
+    slug: str
+    name: str
+    created_at: datetime
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: Password
+
+
+class LoginRequest(BaseModel):
+    tenant_slug: str = Field(min_length=1, max_length=63)
+    email: Annotated[str, BeforeValidator(normalize_email), Field(min_length=3, max_length=120)]
+    # No length rule here: a login must fail as "invalid credentials", not reveal policy.
+    password: str = Field(min_length=1, max_length=128)
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: Literal["Bearer"] = "Bearer"
+    expires_at: int
+    tenant_id: str
+    tenant_name: str
+    tenant_slug: str
+    actor_id: str
+    display_name: str
+    role: Role
+
+
+class UserCreate(BaseModel):
+    email: Email
+    display_name: str = Field(min_length=1, max_length=120)
+    password: Password
+    role: MemberRole = Role.DEVELOPER
+
+
+class UserRead(ORMModel):
+    id: str
+    tenant_id: str
+    email: str
+    display_name: str
+    role: Role
+    created_by: str | None
+    created_at: datetime
+    last_login_at: datetime | None
+
+
+class IdentityRead(BaseModel):
+    tenant_id: str
+    actor_id: str
+    role: str
 
 
 class TenantControlsUpdate(BaseModel):

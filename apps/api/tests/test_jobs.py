@@ -1,3 +1,4 @@
+from conftest import PLATFORM_HEADERS
 from test_release_flow import all_safe_evidence
 
 
@@ -26,7 +27,9 @@ def test_background_job_is_tenant_isolated(client, headers, release):
         f"/api/v1/releases/{release['id']}/evaluation-jobs",
         headers=headers,
     ).json()
-    beta = client.post("/api/v1/tenants", json={"slug": "jobs-beta", "name": "Jobs Beta"}).json()
+    beta = client.post(
+        "/api/v1/tenants", headers=PLATFORM_HEADERS, json={"slug": "jobs-beta", "name": "Jobs Beta"}
+    ).json()
     beta_headers = {"X-Tenant-ID": beta["id"], "X-Actor-ID": "beta", "X-Role": "viewer"}
 
     response = client.get(f"/api/v1/jobs/{accepted['id']}", headers=beta_headers)

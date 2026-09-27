@@ -160,10 +160,21 @@ def test_postgres_non_owner_role_is_filtered_by_tenant_rls(postgres_engine):
             ),
             {"alpha": alpha_id, "beta": beta_id},
         )
+        connection.execute(
+            text(
+                "INSERT INTO users "
+                "(id, tenant_id, email, display_name, password_hash, role, created_at) VALUES "
+                "('20000000-0000-0000-0000-000000000001', :alpha, 'a@alpha.test', 'A', "
+                "'scrypt$x', 'viewer', now()), "
+                "('20000000-0000-0000-0000-000000000002', :beta, 'b@beta.test', 'B', "
+                "'scrypt$x', 'viewer', now())"
+            ),
+            {"alpha": alpha_id, "beta": beta_id},
+        )
         connection.execute(text("DROP ROLE IF EXISTS verideploy_rls_test"))
         connection.execute(text("CREATE ROLE verideploy_rls_test NOLOGIN"))
         connection.execute(text("GRANT USAGE ON SCHEMA public TO verideploy_rls_test"))
-        connection.execute(text("GRANT SELECT ON projects TO verideploy_rls_test"))
+        connection.execute(text("GRANT SELECT ON projects, users TO verideploy_rls_test"))
 
     try:
         with postgres_engine.begin() as connection:
@@ -174,6 +185,8 @@ def test_postgres_non_owner_role_is_filtered_by_tenant_rls(postgres_engine):
             )
             visible = connection.execute(text("SELECT tenant_id, slug FROM projects")).all()
             assert visible == [(alpha_id, "alpha")]
+            members = connection.execute(text("SELECT tenant_id, email FROM users")).all()
+            assert members == [(alpha_id, "a@alpha.test")]
     finally:
         with postgres_engine.begin() as connection:
             connection.execute(text("DROP OWNED BY verideploy_rls_test"))

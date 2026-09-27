@@ -12,6 +12,13 @@ from verideploy.database import Base, engine  # noqa: E402
 from verideploy.main import app  # noqa: E402
 from verideploy.migrations import upgrade_database  # noqa: E402
 
+# Development headers for a platform admin; only platform admins may create tenants.
+PLATFORM_HEADERS = {
+    "X-Tenant-ID": "platform",
+    "X-Actor-ID": "platform-admin",
+    "X-Role": "platform_admin",
+}
+
 
 @pytest.fixture
 def client():
@@ -25,7 +32,9 @@ def client():
 
 @pytest.fixture
 def tenant(client):
-    response = client.post("/api/v1/tenants", json={"slug": "alpha", "name": "Alpha Team"})
+    response = client.post(
+        "/api/v1/tenants", headers=PLATFORM_HEADERS, json={"slug": "alpha", "name": "Alpha Team"}
+    )
     assert response.status_code == 201
     return response.json()
 

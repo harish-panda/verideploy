@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-09-16
+**Last updated:** 2026-09-26
 **Current phase:** Phase 6 engineering and content pack complete; student-owned finalization pending
 **Coding status:** Final feature freeze restored after the explicitly requested three-workload extension
 **Development mode:** Learner-led pairing; Codex acts as senior engineer, teacher and reviewer
@@ -142,6 +142,98 @@
 - ADR 0020 documents the post-freeze extension and its safety boundary
 - Argo CD reconciliation of the new workload manifests awaits an authorized Git push; direct
   local Kustomize and Kubernetes verification already pass
+
+## Post-Freeze Portal Sign-In (2026-09-26)
+
+- Development-only `POST /api/v1/auth/login` mints a signed HS256 token for an existing
+  tenant, actor and role, and returns `404` outside `development`
+- `GET /api/v1/auth/me` reports the resolved identity so a restored session can be checked
+- Portal sign-in screen with a role selector, a separate tenant-creation tab, real sign-out,
+  token expiry handling and `401` recovery
+- The portal now sends `Authorization: Bearer` and falls back to development headers only for
+  a stored session that predates this change
+- Each sign-in is recorded in the audit trail as `auth.login`
+- No credential store, dependency, migration or new table was added; external OIDC stays
+  deferred
+- ADR 0021 records the decision and its development-only boundary
+- Gates after the change: 141 API tests passed, 2 skipped, 96 percent coverage; 10 portal
+  tests, lint and production build passed; 4 mocked browser tests passed
+- Superseded the same day by password sign-in (below)
+
+## Post-Freeze Password Sign-In (2026-09-26)
+
+- Explicitly requested by Harish as a freeze override; ADR 0022 supersedes ADR 0021
+- New tenant-owned `users` table (migration `0009_tenant_users`) with PostgreSQL RLS and
+  standard-library scrypt password hashes; no new dependency or service
+- `POST /api/v1/auth/signup` creates a tenant and its first tenant admin;
+  `POST /api/v1/auth/login` takes tenant slug, email and password in every environment;
+  the credential-less development login is removed
+- `GET`/`POST /api/v1/users` let tenant admins list and add members as tenant admin,
+  developer, approver or viewer
+- Identical `401` for unknown tenant, unknown email or wrong password; sign-up, sign-in,
+  failed sign-in and member creation are audited
+- The API refuses to start outside `development` with the default HS256 signing secret
+- Portal: tenant/email/password sign-in, tenant creation with an admin account, an admin-only
+  Team panel, and tokenless legacy sessions are discarded
+- Not implemented: password reset or change, member removal, lockout, rate limiting, token
+  revocation, email verification
+- Gates after the change: 147 API tests passed, 2 PostgreSQL tests skipped in the default run
+  and passing against the integration database, 96 percent coverage; 13 portal tests, lint
+  and production build passed; 4 mocked browser tests passed; the flow was also driven live in
+  Chrome against a scratch database
+
+## Post-Freeze SaaS Portal Redesign (2026-09-26)
+
+- Explicitly requested by Harish; ADR 0023 records the decision and
+  `docs/ux/DESIGN-SYSTEM.md` the new system
+- Split-screen sign-in with password reveal; persistent sidebar with tenant card and account
+  menu; sticky top bar with breadcrumbs, environment, data freshness and theme toggle
+- Routed pages: Overview, Releases (status tabs, search, table), Release detail (identity
+  header, pipeline, filterable policy rules, evidence table, workload and delivery sidebar),
+  Audit log (search and outcome filter), Runtime lab and Settings (tenant, session, members)
+- Demonstration scenarios moved to a top-bar menu shown only to roles that can create
+  releases; results open the release page with a toast
+- Members are managed in a table with an accessible add-member dialog
+- Fixed API UTC timestamps being displayed as local time
+- No API, dependency or service change; hash routing is implemented in the portal
+- Gates after the change: 16 portal unit tests, lint and production build passed; 4 mocked
+  browser tests passed; the live browser flow passed every release scenario against a scratch
+  API and stopped only at the runtime-lab check because the agent and MCP services were not
+  running
+- Retained `docs/evidence/screenshots/phase1-*` and live-flow screenshots show the previous
+  layout and must be regenerated in the next proof run
+
+## Post-Freeze Admin-Created Organizations (2026-09-26)
+
+- Explicitly requested by Harish; ADR 0024
+- Public sign-up removed; only a super admin (`platform_admin`) creates organizations with
+  their first admin (`/api/v1/organizations`); `POST /api/v1/tenants` now also requires it
+- Default super admin seeded on first startup: organization `verideploy`,
+  `admin@verideploy.local`, password `VeriDeploy@Admin2026` in development only; other
+  environments seed only with an operator-supplied password
+- Users can change their password (`POST /api/v1/auth/password`, Settings page)
+- Portal wording simplified: Organization, short name, Admin, Super admin, security scans,
+  Services, Run demo; new Members and Organizations pages; API field names unchanged
+- Fixed Alembic logging configuration disabling uvicorn and application logs at startup
+- Gates after the change: 153 API tests passed, 2 PostgreSQL tests passed against the
+  integration database, 96 percent coverage; 17 portal tests, lint and build passed; 4 mocked
+  browser tests passed; the live browser flow passed super-admin sign-in, organization
+  creation, organization-admin sign-in and every release scenario, stopping only at the
+  Services check because the agent and MCP processes were not running
+
+## Portal Controls Refinement (2026-09-26)
+
+- Underline filter tabs with status-tinted counts on Releases, Audit log and policy checks
+- Sortable columns and pagination on Releases and Audit log; audit events use plain names
+- Styled selects; the member role picker is a radio-card list with an Admin warning
+- Security scan table no longer wraps or scrolls in the release page
+- Services page checks health on open, shows when it last checked, and lists the exact start
+  commands for whichever services are offline; the live browser flow now passes end to end,
+  including the agent-to-MCP step
+- Table pages fit the window with in-card scrolling and pinned headers; denser rows and compact
+  audit timestamps; Overview gains role-aware Quick actions and a scrolling activity feed;
+  Organizations gains search and a count; opaque top bar
+- Gates: 19 portal unit tests, lint and build passed; 4 mocked browser tests passed
 
 ## Student-Owned Finalization
 

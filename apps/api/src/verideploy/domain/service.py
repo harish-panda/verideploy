@@ -10,12 +10,14 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from verideploy.api.dependencies import RequestIdentity
+from verideploy.config import get_settings
 from verideploy.domain.enums import (
     DeploymentHealthStatus,
     DeploymentState,
     DeploymentSyncStatus,
     ProgressiveRolloutState,
     ReleaseState,
+    Role,
 )
 from verideploy.domain.lifecycle import transition
 from verideploy.domain.models import (
@@ -34,6 +36,7 @@ from verideploy.domain.models import (
     RuleResult,
     Tenant,
     TenantControls,
+    User,
     Workload,
     now,
 )
@@ -42,6 +45,9 @@ from verideploy.schemas import (
     DeploymentCreate,
     DeploymentVerificationCreate,
     EvidenceCreate,
+    LoginRequest,
+    OrganizationCreate,
+    PasswordChange,
     ProgressiveRolloutCreate,
     ProjectCreate,
     ProvenanceReportCreate,
@@ -53,9 +59,12 @@ from verideploy.schemas import (
     SignatureReportCreate,
     TenantControlsUpdate,
     TenantCreate,
+    UserCreate,
     VulnerabilityReportCreate,
     WorkloadCreate,
 )
+from verideploy.security.passwords import DUMMY_HASH, hash_password, verify_password
+from verideploy.security.tokens import sign_hs256_token
 from verideploy.supply_chain.normalizers import (
     InvalidScannerReport,
     NormalizedEvidence,
@@ -86,7 +95,15 @@ def translate_conflict(session: Session, *, code: str, message: str) -> Iterator
         ) from error
 
 
-def audit(session: Session, identity: RequestIdentity, action: str, target, details=None) -> None:
+def audit(
+    session: Session,
+    identity: RequestIdentity,
+    action: str,
+    target,
+    details=None,
+    *,
+    outcome: str = "success",
+) -> None:
     session.add(
         AuditEvent(
             tenant_id=identity.tenant_id,
@@ -94,7 +111,7 @@ def audit(session: Session, identity: RequestIdentity, action: str, target, deta
             action=action,
             target_type=target.__class__.__name__.lower(),
             target_id=target.id,
-            outcome="success",
+            outcome=outcome,
             details=details or {},
         )
     )
@@ -106,12 +123,226 @@ def create_tenant(session: Session, data: TenantCreate) -> Tenant:
     with translate_conflict(
         session,
         code="tenant_slug_conflict",
-        message=f"A tenant with slug '{data.slug}' already exists.",
+        message=f"An organization with the short name '{data.slug}' already exists.",
     ):
         session.flush()
         session.add(TenantControls(tenant_id=tenant.id))
     session.refresh(tenant)
     return tenant
+
+
+def provision_organization(
+    session: Session,
+    *,
+    name: str,
+    slug: str,
+    admin_name: str,
+    admin_email: str,
+    admin_password: str,
+    admin_role: Role,
+    created_by: str,
+) -> tuple[Tenant, User]:
+    """Add a tenant, its controls and its first admin to the session without committing."""
+    tenant = Tenant(slug=slug, name=name)
+    session.add(tenant)
+    session.flush()
+    # The new tenant's rows must be written under its own RLS context.
+    identity = RequestIdentity(tenant_id=tenant.id, actor_id=created_by, role=admin_role.value)
+    bind_tenant_context(session, identity)
+    session.add(TenantControls(tenant_id=tenant.id))
+    user = User(
+        tenant_id=tenant.id,
+        email=admin_email,
+        display_name=admin_name,
+        password_hash=hash_password(admin_password),
+        role=admin_role.value,
+        created_by=created_by,
+    )
+    session.add(user)
+    session.flush()
+    audit(session, identity, "organization.created", tenant, {"admin_email": admin_email})
+    return tenant, user
+
+
+def create_organization(
+    session: Session, identity: RequestIdentity, data: OrganizationCreate
+) -> Tenant:
+    """Create an organization with its first admin. Callers must be platform admins."""
+    with translate_conflict(
+        session,
+        code="tenant_slug_conflict",
+        message=f"An organization with the short name '{data.slug}' already exists.",
+    ):
+        tenant, _ = provision_organization(
+            session,
+            name=data.name,
+            slug=data.slug,
+            admin_name=data.admin_name,
+            admin_email=data.admin_email,
+            admin_password=data.admin_password,
+            admin_role=Role.TENANT_ADMIN,
+            created_by=identity.actor_id,
+        )
+    session.refresh(tenant)
+    return tenant
+
+
+def list_organizations(session: Session) -> list[Tenant]:
+    # tenants holds only names and slugs and is not tenant-owned, so it has no RLS policy.
+    return list(session.scalars(select(Tenant).order_by(Tenant.created_at)))
+
+
+def ensure_bootstrap_admin(session: Session) -> bool:
+    """Seed the platform organization and its admin once; return whether anything was created.
+
+    Keyed on the platform organization's slug rather than on any platform-admin row, so the
+    check works under RLS and never recreates an account an operator removed on purpose.
+    """
+    settings = get_settings()
+    password = settings.bootstrap_password()
+    if password is None:
+        return False
+    if session.scalar(select(Tenant.id).where(Tenant.slug == settings.bootstrap_org_slug)):
+        return False
+    email = settings.bootstrap_admin_email.strip().lower()
+    try:
+        provision_organization(
+            session,
+            name=settings.bootstrap_org_name,
+            slug=settings.bootstrap_org_slug,
+            admin_name="Platform Admin",
+            admin_email=email,
+            admin_password=password,
+            admin_role=Role.PLATFORM_ADMIN,
+            created_by="system",
+        )
+        session.commit()
+    except IntegrityError:
+        # Another process seeded it first.
+        session.rollback()
+        return False
+    return True
+
+
+def change_password(session: Session, identity: RequestIdentity, data: PasswordChange) -> None:
+    assert_tenant(session, identity)
+    user = session.scalar(
+        select(User).where(User.tenant_id == identity.tenant_id, User.email == identity.actor_id)
+    )
+    if user is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            {"code": "no_password_account", "message": "This identity has no password account."},
+        )
+    # 400 rather than 401: a wrong current password must not look like an expired session.
+    if not verify_password(data.current_password, user.password_hash):
+        audit(session, identity, "auth.password_change_failed", user, outcome="failure")
+        session.commit()
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            {"code": "invalid_current_password", "message": "Your current password is incorrect."},
+        )
+    if data.current_password == data.new_password:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            {"code": "password_unchanged", "message": "Choose a password you have not used here."},
+        )
+    user.password_hash = hash_password(data.new_password)
+    audit(session, identity, "auth.password_changed", user)
+    session.commit()
+
+
+def invalid_credentials() -> HTTPException:
+    # One message for an unknown tenant, unknown email or wrong password, so the response
+    # does not reveal which tenants or accounts exist.
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail={
+            "code": "invalid_credentials",
+            "message": "Invalid organization, email or password.",
+        },
+    )
+
+
+def authenticate(session: Session, data: LoginRequest) -> dict:
+    """Verify a password and issue a signed session token carrying the stored role."""
+    tenant = session.scalar(select(Tenant).where(Tenant.slug == data.tenant_slug.strip()))
+    user = None
+    if tenant is not None:
+        # users is tenant-owned, so RLS must be bound before the lookup.
+        bind_tenant_context(
+            session, RequestIdentity(tenant_id=tenant.id, actor_id=data.email, role="")
+        )
+        user = session.scalar(
+            select(User).where(User.tenant_id == tenant.id, User.email == data.email)
+        )
+    if user is None:
+        verify_password(data.password, DUMMY_HASH)
+        raise invalid_credentials()
+
+    identity = RequestIdentity(tenant_id=tenant.id, actor_id=user.email, role=user.role)
+    if not verify_password(data.password, user.password_hash):
+        audit(session, identity, "auth.login_failed", user, outcome="failure")
+        session.commit()
+        raise invalid_credentials()
+
+    user.last_login_at = now()
+    audit(session, identity, "auth.login", user, {"role": user.role})
+    session.commit()
+    return issue_session(tenant, user)
+
+
+def issue_session(tenant: Tenant, user: User) -> dict:
+    settings = get_settings()
+    token, expires_at = sign_hs256_token(
+        subject=user.email,
+        tenant_id=tenant.id,
+        role=user.role,
+        secret=settings.oidc_hs256_secret,
+        issuer=settings.oidc_issuer,
+        audience=settings.oidc_audience,
+    )
+    return {
+        "access_token": token,
+        "expires_at": expires_at,
+        "tenant_id": tenant.id,
+        "tenant_name": tenant.name,
+        "tenant_slug": tenant.slug,
+        "actor_id": user.email,
+        "display_name": user.display_name,
+        "role": user.role,
+    }
+
+
+def list_users(session: Session, identity: RequestIdentity) -> list[User]:
+    assert_tenant(session, identity)
+    return list(
+        session.scalars(
+            select(User).where(User.tenant_id == identity.tenant_id).order_by(User.created_at)
+        )
+    )
+
+
+def create_user(session: Session, identity: RequestIdentity, data: UserCreate) -> User:
+    assert_tenant(session, identity)
+    user = User(
+        tenant_id=identity.tenant_id,
+        email=data.email,
+        display_name=data.display_name,
+        password_hash=hash_password(data.password),
+        role=Role(data.role).value,
+        created_by=identity.actor_id,
+    )
+    session.add(user)
+    with translate_conflict(
+        session,
+        code="user_email_conflict",
+        message=f"A user with email '{data.email}' already exists in this organization.",
+    ):
+        session.flush()
+        audit(session, identity, "user.created", user, {"email": data.email, "role": user.role})
+    session.refresh(user)
+    return user
 
 
 def bind_tenant_context(session: Session, identity: RequestIdentity) -> None:
@@ -127,7 +358,7 @@ def assert_tenant(session: Session, identity: RequestIdentity) -> Tenant:
     bind_tenant_context(session, identity)
     tenant = session.get(Tenant, identity.tenant_id)
     if tenant is None:
-        raise not_found("Tenant")
+        raise not_found("Organization")
     return tenant
 
 
@@ -186,7 +417,7 @@ def create_project(session: Session, identity: RequestIdentity, data: ProjectCre
     with translate_conflict(
         session,
         code="project_slug_conflict",
-        message=f"A project with slug '{data.slug}' already exists in this tenant.",
+        message=f"A project with slug '{data.slug}' already exists in this organization.",
     ):
         session.flush()
         audit(session, identity, "project.created", project)

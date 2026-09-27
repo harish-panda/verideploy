@@ -49,9 +49,9 @@ describe('DeliveryPanel', () => {
   it('shows promoted candidate traffic and thresholds', () => {
     render(<DeliveryPanel deployment={deployment} rollout={rollout} />)
 
-    expect(screen.getByText('Candidate promoted')).toBeVisible()
-    expect(screen.getByText('100% candidate traffic')).toBeVisible()
-    expect(screen.getByLabelText('100% candidate traffic')).toBeVisible()
+    expect(screen.getByText('New version fully rolled out')).toBeVisible()
+    expect(screen.getByText('100% on new version')).toBeVisible()
+    expect(screen.getByLabelText('100% of traffic on new version')).toBeVisible()
     expect(screen.getByText('≤ 1%')).toBeVisible()
   })
 
@@ -70,8 +70,8 @@ describe('DeliveryPanel', () => {
       />,
     )
 
-    expect(screen.getByText('Candidate stopped safely')).toBeVisible()
+    expect(screen.getByText('New version stopped safely')).toBeVisible()
     expect(screen.getByText('aborted')).toBeVisible()
-    expect(screen.getByText('0% candidate traffic')).toBeVisible()
+    expect(screen.getByText('0% on new version')).toBeVisible()
   })
 })

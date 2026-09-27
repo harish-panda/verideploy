@@ -163,10 +163,73 @@ export interface BackgroundJob {
   error_code: string | null
 }
 
+export type PortalRole =
+  | 'platform_admin'
+  | 'tenant_admin'
+  | 'developer'
+  | 'approver'
+  | 'viewer'
+  | 'ci_identity'
+
+/** Roles a tenant admin can grant; platform and CI identities never use passwords. */
+export type MemberRole = Extract<PortalRole, 'tenant_admin' | 'developer' | 'approver' | 'viewer'>
+
 export interface TenantContext {
   id: string
   name: string
+  /** The signed-in user's email, which is also their audit actor ID. */
   actor: string
+  /** Absent for a legacy context, which falls back to development headers. */
+  slug?: string
+  displayName?: string
+  token?: string
+  role?: PortalRole
+  expiresAt?: number
+}
+
+export interface LoginResponse {
+  access_token: string
+  token_type: 'Bearer'
+  expires_at: number
+  tenant_id: string
+  tenant_name: string
+  tenant_slug: string
+  actor_id: string
+  display_name: string
+  role: PortalRole
+}
+
+export interface Organization {
+  id: string
+  slug: string
+  name: string
+  created_at: string
+}
+
+export interface NewOrganization {
+  name: string
+  slug: string
+  adminName: string
+  adminEmail: string
+  adminPassword: string
+}
+
+export interface PortalUser {
+  id: string
+  tenant_id: string
+  email: string
+  display_name: string
+  role: PortalRole
+  created_by: string | null
+  created_at: string
+  last_login_at: string | null
+}
+
+export interface NewMember {
+  email: string
+  displayName: string
+  password: string
+  role: MemberRole
 }
 
 export interface ApiProblem {

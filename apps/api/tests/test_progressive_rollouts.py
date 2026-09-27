@@ -1,5 +1,5 @@
 import pytest
-from conftest import upload_supply_chain_evidence
+from conftest import PLATFORM_HEADERS, upload_supply_chain_evidence
 
 STABLE_DIGEST = f"sha256:{'a' * 64}"
 
@@ -265,7 +265,9 @@ def test_rollout_is_tenant_isolated(client, headers, release):
     approve_release(client, headers, release)
     rollout = start_rollout(client, headers, verified_deployment(client, headers, release))
     beta = client.post(
-        "/api/v1/tenants", json={"slug": "rollout-beta", "name": "Rollout Beta"}
+        "/api/v1/tenants",
+        headers=PLATFORM_HEADERS,
+        json={"slug": "rollout-beta", "name": "Rollout Beta"},
     ).json()
     beta_headers = {
         "X-Tenant-ID": beta["id"],

@@ -7,6 +7,9 @@ This page separates the verified implementation from future production extension
 - **Frontend:** React 19, TypeScript, Vite, semantic CSS design tokens, Lucide icons
 - **Frontend testing:** Vitest, Testing Library, Playwright, ESLint
 - **API:** Python 3.12, FastAPI, Pydantic
+- **Identity:** per-organization users with standard-library scrypt password hashes; a
+  seeded super admin creates organizations; sign-in issues the local signed HS256 bearer token
+  with OIDC-compatible claims and six roles; no external provider
 - **MCP runtime:** official MCP Python SDK 2.2 with stateless Streamable HTTP
 - **Agent runtime:** bounded Python agent, MCP client, deterministic offline composer and optional Ollama adapter
 - **Data access:** SQLAlchemy and Alembic migrations
@@ -35,7 +38,8 @@ provide cloud-native behavior without requiring a paid cloud account.
 
 These are not part of the verified implementation and must not be presented as completed:
 
-- External OIDC/OAuth identity provider
+- External OIDC/OAuth identity provider (the local adapter is not a replacement)
+- Password reset, email verification, account lockout, rate limiting and token revocation
 - Redis or another distributed job broker
 - OPA/Rego and Kyverno policy enforcement
 - OpenTelemetry collection, Prometheus server, Grafana and Loki

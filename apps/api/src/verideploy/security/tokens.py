@@ -18,6 +18,43 @@ class IdentityClaims:
     role: str
 
 
+def encode_segment(value: dict[str, Any]) -> str:
+    encoded = json.dumps(value, separators=(",", ":"), sort_keys=True).encode()
+    return base64.urlsafe_b64encode(encoded).rstrip(b"=").decode()
+
+
+def sign_hs256_token(
+    *,
+    subject: str,
+    tenant_id: str,
+    role: str,
+    secret: str,
+    issuer: str,
+    audience: str,
+    expires_in: int = 3600,
+    now: int | None = None,
+) -> tuple[str, int]:
+    """Mint a token for the local adapter, returning the token and its expiry."""
+    issued_at = int(time.time()) if now is None else now
+    expires_at = issued_at + expires_in
+    header = encode_segment({"alg": "HS256", "typ": "JWT"})
+    payload = encode_segment(
+        {
+            "iss": issuer,
+            "aud": audience,
+            "sub": subject,
+            "tenant_id": tenant_id,
+            "role": role,
+            "iat": issued_at,
+            "exp": expires_at,
+        }
+    )
+    signing_input = f"{header}.{payload}"
+    signature = hmac.new(secret.encode(), signing_input.encode(), hashlib.sha256).digest()
+    encoded_signature = base64.urlsafe_b64encode(signature).rstrip(b"=").decode()
+    return f"{signing_input}.{encoded_signature}", expires_at
+
+
 def decode_segment(segment: str) -> dict[str, Any]:
     try:
         padding = "=" * (-len(segment) % 4)

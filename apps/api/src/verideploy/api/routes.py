@@ -30,6 +30,12 @@ from verideploy.schemas import (
     EvidenceBundleRead,
     EvidenceCreate,
     EvidenceRead,
+    IdentityRead,
+    LoginRequest,
+    LoginResponse,
+    OrganizationCreate,
+    OrganizationRead,
+    PasswordChange,
     ProgressiveRolloutCreate,
     ProgressiveRolloutDetail,
     ProgressiveRolloutRead,
@@ -53,6 +59,8 @@ from verideploy.schemas import (
     TenantControlsUpdate,
     TenantCreate,
     TenantRead,
+    UserCreate,
+    UserRead,
     VulnerabilityReportCreate,
     WorkloadCreate,
     WorkloadRead,
@@ -92,10 +100,55 @@ TenantAdminIdentity = Annotated[
     RequestIdentity,
     Depends(require_roles(Role.PLATFORM_ADMIN, Role.TENANT_ADMIN)),
 ]
+PlatformAdminIdentity = Annotated[
+    RequestIdentity,
+    Depends(require_roles(Role.PLATFORM_ADMIN)),
+]
+
+
+@router.post("/auth/login", response_model=LoginResponse)
+def login(data: LoginRequest, session: DB):
+    """Exchange a tenant slug, email and password for a signed session token."""
+    return service.authenticate(session, data)
+
+
+@router.post("/auth/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(data: PasswordChange, session: DB, identity: ReaderIdentity):
+    """Change the signed-in user's password. Existing tokens stay valid until they expire."""
+    service.change_password(session, identity, data)
+
+
+@router.get("/auth/me", response_model=IdentityRead)
+def current_identity(identity: ReaderIdentity):
+    return IdentityRead(
+        tenant_id=identity.tenant_id, actor_id=identity.actor_id, role=identity.role
+    )
+
+
+@router.get("/users", response_model=list[UserRead])
+def list_users(session: DB, identity: TenantAdminIdentity):
+    return service.list_users(session, identity)
+
+
+@router.post("/users", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+def create_user(data: UserCreate, session: DB, identity: TenantAdminIdentity):
+    return service.create_user(session, identity, data)
+
+
+@router.get("/organizations", response_model=list[OrganizationRead])
+def list_organizations(session: DB, _: PlatformAdminIdentity):
+    return service.list_organizations(session)
+
+
+@router.post("/organizations", response_model=OrganizationRead, status_code=status.HTTP_201_CREATED)
+def create_organization(data: OrganizationCreate, session: DB, identity: PlatformAdminIdentity):
+    """Create an organization and its first admin. Only platform admins may do this."""
+    return service.create_organization(session, identity, data)
 
 
 @router.post("/tenants", response_model=TenantRead, status_code=status.HTTP_201_CREATED)
-def create_tenant(data: TenantCreate, session: DB):
+def create_tenant(data: TenantCreate, session: DB, _: PlatformAdminIdentity):
+    """Create a bare tenant without members; kept for scripts. Platform admins only."""
     return service.create_tenant(session, data)
 
 

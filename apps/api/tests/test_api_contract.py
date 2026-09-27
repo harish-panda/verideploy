@@ -1,7 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from conftest import upload_evidence
+from conftest import PLATFORM_HEADERS, upload_evidence
 from test_release_flow import all_safe_evidence
 
 
@@ -25,17 +25,21 @@ def test_health_and_openapi_contract_are_available(client):
     ],
 )
 def test_tenant_validation_rejects_invalid_input(client, payload, invalid_field):
-    response = client.post("/api/v1/tenants", json=payload)
+    response = client.post("/api/v1/tenants", headers=PLATFORM_HEADERS, json=payload)
     assert response.status_code == 422
     assert any(error["loc"][-1] == invalid_field for error in response.json()["detail"])
 
 
 def test_duplicate_tenant_returns_explainable_conflict(client, tenant):
-    response = client.post("/api/v1/tenants", json={"slug": tenant["slug"], "name": "Duplicate"})
+    response = client.post(
+        "/api/v1/tenants",
+        headers=PLATFORM_HEADERS,
+        json={"slug": tenant["slug"], "name": "Duplicate"},
+    )
     assert response.status_code == 409
     assert response.json()["detail"] == {
         "code": "tenant_slug_conflict",
-        "message": "A tenant with slug 'alpha' already exists.",
+        "message": "An organization with the short name 'alpha' already exists.",
     }
 
 
@@ -46,7 +50,7 @@ def test_unknown_tenant_is_indistinguishable_from_missing_resource(client):
         json={"slug": "demo", "name": "Demo", "repository_url": "https://example.com/repo"},
     )
     assert response.status_code == 404
-    assert response.json()["detail"] == "Tenant not found"
+    assert response.json()["detail"] == "Organization not found"
 
 
 def test_duplicate_project_returns_conflict(client, headers):
@@ -58,7 +62,9 @@ def test_duplicate_project_returns_conflict(client, headers):
 
 
 def test_workload_cannot_reference_another_tenants_project(client, tenant):
-    beta = client.post("/api/v1/tenants", json={"slug": "beta", "name": "Beta Team"}).json()
+    beta = client.post(
+        "/api/v1/tenants", headers=PLATFORM_HEADERS, json={"slug": "beta", "name": "Beta Team"}
+    ).json()
     beta_headers = {"X-Tenant-ID": beta["id"], "X-Actor-ID": "beta-user"}
     project = client.post(
         "/api/v1/projects",
@@ -254,7 +260,9 @@ def test_unknown_release_operations_do_not_leak_information(client, headers):
 
 
 def test_audit_events_are_isolated_between_tenants(client, headers, release):
-    beta = client.post("/api/v1/tenants", json={"slug": "beta", "name": "Beta Team"}).json()
+    beta = client.post(
+        "/api/v1/tenants", headers=PLATFORM_HEADERS, json={"slug": "beta", "name": "Beta Team"}
+    ).json()
     beta_headers = {"X-Tenant-ID": beta["id"], "X-Actor-ID": "beta-user"}
     beta_events = client.get("/api/v1/audit-events", headers=beta_headers).json()
     alpha_events = client.get("/api/v1/audit-events", headers=headers).json()

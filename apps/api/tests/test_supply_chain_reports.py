@@ -2,6 +2,7 @@ from copy import deepcopy
 
 import pytest
 from conftest import (
+    PLATFORM_HEADERS,
     cosign_report,
     slsa_report,
     trivy_report,
@@ -254,7 +255,9 @@ def test_evidence_bundle_is_tenant_isolated(client, headers, release):
     upload_supply_chain_evidence(client, headers, release)
     client.post(f"/api/v1/releases/{release['id']}/evaluate", headers=headers)
     beta = client.post(
-        "/api/v1/tenants", json={"slug": "bundle-beta", "name": "Bundle Beta"}
+        "/api/v1/tenants",
+        headers=PLATFORM_HEADERS,
+        json={"slug": "bundle-beta", "name": "Bundle Beta"},
     ).json()
     beta_headers = {"X-Tenant-ID": beta["id"], "X-Actor-ID": "beta-viewer", "X-Role": "viewer"}
 

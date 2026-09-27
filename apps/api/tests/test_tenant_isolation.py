@@ -1,5 +1,10 @@
+from conftest import PLATFORM_HEADERS
+
+
 def test_other_tenant_cannot_read_release(client, release):
-    beta = client.post("/api/v1/tenants", json={"slug": "beta", "name": "Beta Team"}).json()
+    beta = client.post(
+        "/api/v1/tenants", headers=PLATFORM_HEADERS, json={"slug": "beta", "name": "Beta Team"}
+    ).json()
     beta_headers = {"X-Tenant-ID": beta["id"], "X-Actor-ID": "beta-user"}
 
     response = client.get(f"/api/v1/releases/{release['id']}", headers=beta_headers)
@@ -14,7 +19,9 @@ def test_missing_tenant_context_is_rejected(client):
 
 
 def test_release_list_contains_only_current_tenant(client, headers, release):
-    beta = client.post("/api/v1/tenants", json={"slug": "list-beta", "name": "List Beta"}).json()
+    beta = client.post(
+        "/api/v1/tenants", headers=PLATFORM_HEADERS, json={"slug": "list-beta", "name": "List Beta"}
+    ).json()
     beta_headers = {"X-Tenant-ID": beta["id"], "X-Actor-ID": "beta", "X-Role": "viewer"}
 
     alpha_releases = client.get("/api/v1/releases", headers=headers).json()

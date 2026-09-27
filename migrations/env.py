@@ -8,7 +8,8 @@ from verideploy.domain import models  # noqa: F401
 
 config = context.config
 if config.config_file_name:
-    fileConfig(config.config_file_name)
+    # Keep uvicorn and application loggers alive when migrations run inside API startup.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 database_url = config.attributes.get("database_url_override", get_settings().database_url)
 config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 target_metadata = Base.metadata

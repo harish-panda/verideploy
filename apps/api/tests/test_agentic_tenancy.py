@@ -1,4 +1,4 @@
-from conftest import upload_supply_chain_evidence
+from conftest import PLATFORM_HEADERS, upload_supply_chain_evidence
 
 
 def create_project(client, headers, slug="agentic"):
@@ -119,7 +119,9 @@ def test_three_workload_profiles_share_one_registry_and_are_tenant_scoped(client
     assert mcp["profile"]["protocol_version"] == "2026-07-28"
 
     beta = client.post(
-        "/api/v1/tenants", json={"slug": "agentic-beta", "name": "Agentic Beta"}
+        "/api/v1/tenants",
+        headers=PLATFORM_HEADERS,
+        json={"slug": "agentic-beta", "name": "Agentic Beta"},
     ).json()
     beta_headers = {"X-Tenant-ID": beta["id"], "X-Actor-ID": "beta", "X-Role": "viewer"}
     assert client.get(f"/api/v1/workloads/{agent['id']}", headers=beta_headers).status_code == 404
@@ -309,7 +311,9 @@ def test_tenant_controls_enforce_quota_rbac_and_isolation(client, tenant):
     assert blocked.json()["detail"]["code"] == "project_quota_exceeded"
 
     beta = client.post(
-        "/api/v1/tenants", json={"slug": "controls-beta", "name": "Controls Beta"}
+        "/api/v1/tenants",
+        headers=PLATFORM_HEADERS,
+        json={"slug": "controls-beta", "name": "Controls Beta"},
     ).json()
     beta_headers = {"X-Tenant-ID": beta["id"], "X-Actor-ID": "beta", "X-Role": "viewer"}
     assert client.get("/api/v1/tenant-controls", headers=beta_headers).json()["max_projects"] == 25
