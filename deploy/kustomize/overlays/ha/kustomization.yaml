@@ -1,0 +1,69 @@
+# High-availability overlay (ADR 0029): PostgreSQL instead of SQLite, two API replicas that only
+# serve requests, one worker for jobs, audit sealing and monitoring, and a disruption budget.
+# It uses its own namespace and NodePort, so it can run beside the local proof overlay.
+#   kubectl apply -k deploy/kustomize/overlays/ha
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: verideploy-ha
+resources:
+  - ../../base
+  - postgres.yaml
+  - worker.yaml
+  - pdb.yaml
+images:
+  - name: verideploy-api
+    newName: verideploy-api
+    newTag: local
+# Development placeholders so the overlay runs out of the box. Replace every value, or use an
+# external secret store, before exposing this anywhere.
+secretGenerator:
+  - name: verideploy-secrets
+    literals:
+      - postgres-password=change-me-postgres
+      - oidc-hs256-secret=change-me-to-a-long-random-signing-secret
+      - bootstrap-admin-password=Change-Me-Admin-2026
+      - mcp-client-secret=change-me-mcp-client-secret
+patches:
+  - path: patch-api.yaml
+  - path: patch-namespace.yaml
+  - path: patch-quota.yaml
+  - path: patch-mcp.yaml
+  - target:
+      kind: PersistentVolumeClaim
+      name: verideploy-data
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: verideploy-data
+  # NodePorts differ from the local overlay (30080-30082), so both profiles fit in one cluster.
+  - target:
+      kind: Service
+      name: verideploy-api
+    patch: |-
+      - op: replace
+        path: /spec/ports/0/nodePort
+        value: 30090
+  - target:
+      kind: Service
+      name: verideploy-release-advisor-agent
+    patch: |-
+      - op: replace
+        path: /spec/ports/0/nodePort
+        value: 30091
+  - target:
+      kind: Service
+      name: verideploy-release-safety-mcp
+    patch: |-
+      - op: replace
+        path: /spec/ports/0/nodePort
+        value: 30092
+  - target:
+      kind: Deployment
+      name: verideploy-api
+    patch: |-
+      - op: remove
+        path: /spec/template/spec/volumes
+      - op: remove
+        path: /spec/template/spec/containers/0/volumeMounts

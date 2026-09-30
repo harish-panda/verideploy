@@ -1,4 +1,4 @@
-import { ChevronsUpDown, LoaderCircle, LogOut, Moon, Play, Rocket, Settings, ShieldCheck, ShieldX, Sun } from 'lucide-react'
+import { ChevronsUpDown, Compass, LoaderCircle, LogOut, Moon, Play, Rocket, Settings, ShieldCheck, ShieldX, Sun } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { initials } from '../format'
 import { ROLE_LABELS } from '../roles'
@@ -32,7 +32,7 @@ export function ScenarioMenu({ running, onRun }: { running: ScenarioKind | null;
   const ref = useDismiss(open, () => setOpen(false))
   const active = SCENARIOS.find((scenario) => scenario.kind === running)
   return (
-    <div className="menu-anchor" ref={ref}>
+    <div className="menu-anchor" ref={ref} data-tour="run-demo">
       <button type="button" className="button button--primary" aria-haspopup="menu" aria-expanded={open} aria-label={active ? `Running ${active.label.toLowerCase()}` : 'Run demo'} disabled={running !== null} onClick={() => setOpen((value) => !value)}>
         {active ? <LoaderCircle className="spin" /> : <Play />}
         <span className="hide-sm">{active ? `Running ${active.label.toLowerCase()}…` : 'Run demo'}</span>
@@ -52,12 +52,12 @@ export function ScenarioMenu({ running, onRun }: { running: ScenarioKind | null;
   )
 }
 
-export function UserMenu({ context, theme, setTheme, onSignOut }: { context: TenantContext; theme: 'dark' | 'light'; setTheme: (theme: 'dark' | 'light') => void; onSignOut: () => void }) {
+export function UserMenu({ context, theme, setTheme, onSignOut, onTour }: { context: TenantContext; theme: 'dark' | 'light'; setTheme: (theme: 'dark' | 'light') => void; onSignOut: () => void; onTour: () => void }) {
   const [open, setOpen] = useState(false)
   const ref = useDismiss(open, () => setOpen(false))
   const name = context.displayName ?? context.actor
   return (
-    <div className="menu-anchor user-menu" ref={ref}>
+    <div className="menu-anchor user-menu" ref={ref} data-tour="account">
       <button type="button" className="user-menu__trigger" aria-haspopup="menu" aria-expanded={open} aria-label={`Account menu for ${context.actor}`} onClick={() => setOpen((value) => !value)}>
         <span className="avatar" aria-hidden="true">{initials(name)}</span>
         <span className="user-menu__text"><strong>{name}</strong><small>{context.role ? ROLE_LABELS[context.role] : context.actor}</small></span>
@@ -69,6 +69,9 @@ export function UserMenu({ context, theme, setTheme, onSignOut }: { context: Ten
           <a role="menuitem" className="menu__item" href={href.settings} onClick={() => setOpen(false)}><Settings aria-hidden="true" /> Settings</a>
           <button type="button" role="menuitem" className="menu__item" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
             {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />} {theme === 'dark' ? 'Light theme' : 'Dark theme'}
+          </button>
+          <button type="button" role="menuitem" className="menu__item" onClick={() => { setOpen(false); onTour() }}>
+            <Compass aria-hidden="true" /> Take the tour
           </button>
           <div className="menu__separator" role="separator" />
           <button type="button" role="menuitem" className="menu__item menu__item--danger" onClick={onSignOut}><LogOut aria-hidden="true" /> Sign out</button>

@@ -7,6 +7,9 @@ from fastapi.testclient import TestClient
 database_file = tempfile.NamedTemporaryFile(prefix="verideploy-test-", suffix=".db", delete=False)
 database_file.close()
 os.environ["VERIDEPLOY_DATABASE_URL"] = f"sqlite:///{database_file.name}"
+# Tests drive the monitoring collector directly instead of through the background loop.
+os.environ["VERIDEPLOY_MONITORING_ENABLED"] = "false"
+os.environ["VERIDEPLOY_BACKGROUND_ENABLED"] = "false"
 
 from verideploy.database import Base, engine  # noqa: E402
 from verideploy.main import app  # noqa: E402

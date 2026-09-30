@@ -1,13 +1,14 @@
-import { ArrowLeft, Fingerprint, ListChecks, Rocket, SearchX, ShieldCheck, ShieldX, XCircle } from 'lucide-react'
+import { Activity, ArrowLeft, Download, Fingerprint, GitCompare, Gavel, ListChecks, LoaderCircle, Rocket, SearchX, ShieldCheck, ShieldX, XCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { ApiError, getRelease } from '../api'
+import { ApiError, downloadEvidenceBundle, getRelease, setLegalHold } from '../api'
 import { DecisionPanel } from '../components/DecisionPanel'
 import { DeliveryPanel } from '../components/DeliveryPanel'
 import { EvidenceGrid } from '../components/EvidenceGrid'
 import { StatusBadge } from '../components/StatusBadge'
-import { CopyButton, EmptyState, PageHeader, SkeletonRows, Timestamp } from '../components/ui'
+import { CopyButton, EmptyState, Modal, PageHeader, SkeletonRows, Timestamp } from '../components/ui'
 import { WorkloadProfilePanel } from '../components/WorkloadProfilePanel'
 import { shortDigest } from '../format'
+import { canManageMembers } from '../roles'
 import { href } from '../router'
 import type { ReleaseDetail, TenantContext } from '../types'
 
@@ -15,6 +16,9 @@ type LoadState = { status: 'loading' } | { status: 'error'; message: string; not
 
 export function ReleaseDetailPage({ context, id, version, onUnauthorized }: { context: TenantContext; id: string; version: number; onUnauthorized: () => void }) {
   const [state, setState] = useState<LoadState>({ status: 'loading' })
+  const [holding, setHolding] = useState(false)
+  const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null)
+  const [downloading, setDownloading] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -50,6 +54,20 @@ export function ReleaseDetailPage({ context, id, version, onUnauthorized }: { co
 
   const release = current.release
   const decision = release.decisions.at(-1)
+  const admin = canManageMembers(context.role)
+
+  async function download() {
+    setDownloading(true)
+    setNotice(null)
+    try {
+      const name = await downloadEvidenceBundle(context, release.id)
+      setNotice({ tone: 'success', text: `Downloaded ${name}. Its bundle_hash identifies exactly this evidence and decision.` })
+    } catch (reason) {
+      setNotice({ tone: 'danger', text: reason instanceof ApiError ? reason.message : 'The evidence bundle could not be downloaded.' })
+    } finally {
+      setDownloading(false)
+    }
+  }
   const deployment = release.deployments.at(0)
   return (
     <>
@@ -57,8 +75,21 @@ export function ReleaseDetailPage({ context, id, version, onUnauthorized }: { co
         title={<span className="mono-title">{shortDigest(release.artifact_digest)}</span>}
         description={<>Release of <strong>{release.workload.name}</strong> · commit <code className="code-chip">{release.commit_sha.slice(0, 7)}</code></>}
         meta={<><StatusBadge state={release.state} /><span className="meta-item">Scan revision {release.evidence_revision}</span><span className="meta-item">Submitted by {release.created_by}</span><span className="meta-item"><Timestamp value={release.created_at} /></span></>}
-        actions={<a className="button button--secondary" href={href.releases()}><ArrowLeft /> All releases</a>}
+        actions={<>
+          {release.deployments.length > 0 && <a className="button button--secondary" href={href.service(release.workload.id)}><Activity /> Runtime health</a>}
+          <a className="button button--secondary" href={href.compare(release.id)}><GitCompare /> Compare</a>
+          {decision && <button type="button" className="button button--secondary" onClick={() => void download()} disabled={downloading}>{downloading ? <LoaderCircle className="spin" /> : <Download />} Evidence bundle</button>}
+          {admin && <button type="button" className="button button--secondary" onClick={() => setHolding(true)}><Gavel /> {release.legal_hold ? 'Release hold' : 'Legal hold'}</button>}
+          <a className="button button--secondary" href={href.releases()}><ArrowLeft /> All releases</a>
+        </>}
       />
+      {notice && <p className={`inline-alert inline-alert--${notice.tone} page-alert`} role={notice.tone === 'danger' ? 'alert' : 'status'}>{notice.tone === 'danger' ? <XCircle aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}{notice.text}</p>}
+      {release.legal_hold && (
+        <p className="inline-alert inline-alert--info page-alert" role="note">
+          <Gavel aria-hidden="true" />
+          <span><strong>On legal hold.</strong> {release.legal_hold_reason} Placed by {release.legal_hold_by}{release.legal_hold_at && <> <Timestamp value={release.legal_hold_at} /></>}. Retention will not prune this release's evidence.</span>
+        </p>
+      )}
       <ReleaseFlow release={release} />
       <div className="detail-grid">
         <div className="detail-grid__main">
@@ -82,6 +113,18 @@ export function ReleaseDetailPage({ context, id, version, onUnauthorized }: { co
           <DeliveryPanel deployment={deployment} rollout={release.rollouts.at(0)} />
         </aside>
       </div>
+      {holding && (
+        <LegalHoldDialog
+          context={context}
+          release={release}
+          onClose={() => setHolding(false)}
+          onSaved={(next) => {
+            setHolding(false)
+            setState({ status: 'ready', release: next })
+            setNotice({ tone: 'success', text: next.legal_hold ? 'Legal hold placed. The evidence will be kept until it is released.' : 'Legal hold released. Normal retention applies again.' })
+          }}
+        />
+      )}
     </>
   )
 }
@@ -117,5 +160,50 @@ function ReleaseFlow({ release }: { release: ReleaseDetail }) {
         </li>
       ))}
     </ol>
+  )
+}
+
+function LegalHoldDialog({ context, release, onClose, onSaved }: { context: TenantContext; release: ReleaseDetail; onClose: () => void; onSaved: (release: ReleaseDetail) => void }) {
+  const placing = !release.legal_hold
+  const [reason, setReason] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function save() {
+    setSaving(true)
+    setError(null)
+    try {
+      onSaved(await setLegalHold(context, release.id, placing, placing ? reason.trim() : null))
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'The legal hold could not be changed.')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={placing ? 'Place a legal hold?' : 'Release the legal hold?'}
+      description={placing ? 'Use this when the release is part of an incident, audit or legal matter.' : undefined}
+      onClose={onClose}
+      footer={<>
+        <button type="button" className="button button--secondary" onClick={onClose}>Cancel</button>
+        <button type="button" className={`button ${placing ? 'button--primary' : 'button--danger'}`} disabled={saving || (placing && reason.trim().length < 3)} onClick={() => void save()}>{saving ? <LoaderCircle className="spin" /> : <Gavel />}{placing ? 'Place hold' : 'Release hold'}</button>
+      </>}
+    >
+      <div className="form-stack">
+        {error && <p className="inline-alert inline-alert--danger" role="alert"><XCircle aria-hidden="true" />{error}</p>}
+        <ul className="consequence-list" aria-label="What will happen">
+          {placing
+            ? <><li>Retention never prunes this release's raw scan reports while the hold lasts.</li><li>The hold, your name and your reason are recorded in the audit log.</li></>
+            : <><li>This release's evidence becomes subject to normal retention again.</li><li>Raw reports older than the retention window can be pruned the next time an admin applies retention.</li></>}
+        </ul>
+        {placing && (
+          <div className="field">
+            <label htmlFor="hold-reason">Why is this release held?</label>
+            <textarea id="hold-reason" rows={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="For example: evidence for incident INC-42." />
+          </div>
+        )}
+      </div>
+    </Modal>
   )
 }

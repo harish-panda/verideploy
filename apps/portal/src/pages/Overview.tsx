@@ -1,16 +1,15 @@
-import { Activity, ArrowRight, Boxes, FileClock, KeyRound, LoaderCircle, ServerCog, ShieldCheck, ShieldX, UserPlus } from 'lucide-react'
+import { Activity, ArrowRight, Boxes, Inbox, FileClock, KeyRound, LoaderCircle, ServerCog, ShieldCheck, ShieldX, UserPlus } from 'lucide-react'
 import type { JSX, ReactNode } from 'react'
 import { Card, EmptyState, PageHeader, SkeletonRows, Timestamp } from '../components/ui'
 import { eventLabel } from '../format'
 import { canManageMembers } from '../roles'
-import { href, matchesFilter } from '../router'
-import type { ReleaseFilter } from '../router'
-import type { AuditEvent, Release, TenantContext } from '../types'
+import { href } from '../router'
+import type { AuditEvent, ReleaseListItem, ReleaseStats, TenantContext } from '../types'
 import { ReleaseTable } from './Releases'
 
-export function OverviewPage({ context, releases, audit, canRunScenarios }: { context: TenantContext; releases: Release[] | null; audit: AuditEvent[] | null; canRunScenarios: boolean }) {
+export function OverviewPage({ context, stats, releases, audit, inboxCount, canRunScenarios }: { context: TenantContext; stats: ReleaseStats | null; releases: ReleaseListItem[] | null; audit: AuditEvent[] | null; inboxCount: number | null; canRunScenarios: boolean }) {
   const all = releases ?? []
-  const count = (filter: ReleaseFilter) => all.filter((release) => matchesFilter(release, filter)).length
+  const count = (key: keyof ReleaseStats) => stats?.[key] ?? 0
   const name = context.displayName ?? context.actor.split('@')[0]
 
   return (
@@ -18,10 +17,10 @@ export function OverviewPage({ context, releases, audit, canRunScenarios }: { co
       <PageHeader title={`Welcome back, ${name}`} description={`Here's what's happening with releases in ${context.name}. Only approved releases can be deployed.`} />
 
       <section className="kpi-grid" aria-label="Release summary">
-        <Kpi label="Approved" value={releases ? count('approved') : null} detail="Ready to deploy" icon={<ShieldCheck />} tone="success" to={href.releases('approved')} />
-        <Kpi label="Blocked" value={releases ? count('blocked') : null} detail="Need fixes" icon={<ShieldX />} tone="danger" to={href.releases('blocked')} />
-        <Kpi label="Needs review" value={releases ? count('warning') : null} detail="Waiting on a person" icon={<Activity />} tone="warning" to={href.releases('warning')} />
-        <Kpi label="Pending" value={releases ? count('pending') : null} detail="Waiting for scans" icon={<LoaderCircle />} tone="neutral" to={href.releases('pending')} />
+        <Kpi label="Approved" value={stats ? count('approved') : null} detail="Ready to deploy" icon={<ShieldCheck />} tone="success" to={href.releases('approved')} />
+        <Kpi label="Blocked" value={stats ? count('blocked') : null} detail="Need fixes" icon={<ShieldX />} tone="danger" to={href.releases('blocked')} />
+        <Kpi label="Needs review" value={stats ? count('warning') : null} detail="Waiting on a person" icon={<Activity />} tone="warning" to={href.releases('warning')} />
+        <Kpi label="Pending" value={stats ? count('pending') : null} detail="Waiting for scans" icon={<LoaderCircle />} tone="neutral" to={href.releases('pending')} />
       </section>
 
       <div className="overview-grid">
@@ -44,10 +43,10 @@ export function OverviewPage({ context, releases, audit, canRunScenarios }: { co
               </EmptyState>
             </div>
           ) : (
-            <ReleaseTable releases={all.slice(0, 5)} caption="Recent releases" compact />
+            <ReleaseTable releases={all} caption="Recent releases" compact />
           )}
         </Card>
-        <QuickActions context={context} blocked={releases ? count('blocked') : 0} />
+        <QuickActions context={context} blocked={count('blocked')} waiting={inboxCount ?? 0} />
         </div>
 
         <Card
@@ -81,21 +80,23 @@ export function OverviewPage({ context, releases, audit, canRunScenarios }: { co
   )
 }
 
-function Kpi({ label, value, detail, icon, tone, to }: { label: string; value: number | null; detail: string; icon: ReactNode; tone: string; to: string }) {
-  return (
-    <a className={`kpi kpi--${tone}`} href={to}>
-      <span className="kpi__label"><span className="kpi__icon" aria-hidden="true">{icon}</span>{label}</span>
-      <strong className="kpi__value">{value ?? '—'}</strong>
-      <small>{detail}</small>
-    </a>
-  )
+export function Kpi({ label, value, detail, icon, tone, to }: { label: string; value: number | null; detail: string; icon: ReactNode; tone: string; to?: string }) {
+  const body = <>
+    <span className="kpi__label"><span className="kpi__icon" aria-hidden="true">{icon}</span>{label}</span>
+    <strong className="kpi__value">{value ?? '—'}</strong>
+    <small>{detail}</small>
+  </>
+  // Without a destination the tile is a plain summary, not a link.
+  return to ? <a className={`kpi kpi--${tone}`} href={to}>{body}</a> : <div className={`kpi kpi--${tone} kpi--static`}>{body}</div>
 }
 
-function QuickActions({ context, blocked }: { context: TenantContext; blocked: number }) {
+function QuickActions({ context, blocked, waiting }: { context: TenantContext; blocked: number; waiting: number }) {
   const actions = [
+    waiting > 0 && { to: href.inbox, icon: <Inbox />, tone: 'danger', title: `${waiting} item${waiting === 1 ? '' : 's'} waiting on a person`, detail: 'Approvals, rollback decisions and reviews' },
     blocked > 0 && { to: href.releases('blocked'), icon: <ShieldX />, tone: 'danger', title: `Fix ${blocked} blocked release${blocked === 1 ? '' : 's'}`, detail: 'See which checks failed and how to fix them' },
     canManageMembers(context.role) && { to: href.members, icon: <UserPlus />, tone: 'brand', title: 'Add a teammate', detail: 'Give someone their own sign-in and role' },
-    { to: href.runtime, icon: <ServerCog />, tone: 'brand', title: 'Check services', detail: 'API, AI agent and MCP server status' },
+    { to: href.services, icon: <Boxes />, tone: 'brand', title: 'Browse services', detail: 'Who owns each service and its latest decision' },
+    { to: href.runtime, icon: <ServerCog />, tone: 'brand', title: 'Check the runtime lab', detail: 'API, AI agent and MCP server status' },
     { to: href.audit, icon: <FileClock />, tone: 'brand', title: 'Review the audit log', detail: 'Who did what, and when' },
     { to: href.settings, icon: <KeyRound />, tone: 'brand', title: 'Change your password', detail: 'Keep your account secure' },
   ].filter((action): action is { to: string; icon: JSX.Element; tone: string; title: string; detail: string } => Boolean(action)).slice(0, 4)

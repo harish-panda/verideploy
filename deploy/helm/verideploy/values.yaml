@@ -1,0 +1,57 @@
+# VeriDeploy Helm values. The chart expects an external PostgreSQL database; SQLite cannot be
+# shared by several API replicas.
+image:
+  repository: verideploy-api
+  tag: local
+  pullPolicy: IfNotPresent
+
+environment: staging
+
+api:
+  replicas: 2
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 384Mi }
+  service:
+    type: ClusterIP
+    port: 8000
+  podDisruptionBudget:
+    minAvailable: 1
+  autoscaling:
+    # Needs metrics-server in the cluster.
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+
+worker:
+  # Workers are safe to scale: job claims, audit sealing and monitoring leases each admit one.
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+
+monitoring:
+  enabled: true
+  intervalSeconds: 30
+  retentionDays: 7
+  allowedHosts: "verideploy-api,.svc.cluster.local"
+
+jobs:
+  timeoutSeconds: 300
+  maxAttempts: 3
+
+database:
+  poolSize: 5
+  maxOverflow: 10
+
+# Either name an existing secret with the keys below, or let the chart create one from
+# `secrets.values`. Never commit real values to a values file.
+secrets:
+  existingSecret: ""
+  values:
+    database-url: ""
+    oidc-hs256-secret: ""
+    bootstrap-admin-password: ""
+    # The MCP server's client secret for token exchange (ADR 0030).
+    mcp-client-secret: ""

@@ -171,10 +171,35 @@ def test_postgres_non_owner_role_is_filtered_by_tenant_rls(postgres_engine):
             ),
             {"alpha": alpha_id, "beta": beta_id},
         )
+        connection.execute(
+            text(
+                "INSERT INTO teams (id, tenant_id, slug, name, created_by, created_at) VALUES "
+                "('30000000-0000-0000-0000-000000000001', :alpha, 'core', 'Alpha Core', "
+                "'admin', now()), "
+                "('30000000-0000-0000-0000-000000000002', :beta, 'core', 'Beta Core', "
+                "'admin', now())"
+            ),
+            {"alpha": alpha_id, "beta": beta_id},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO team_members "
+                "(id, tenant_id, team_id, user_id, team_role, added_by, added_at) VALUES "
+                "('40000000-0000-0000-0000-000000000001', :alpha, "
+                "'30000000-0000-0000-0000-000000000001', "
+                "'20000000-0000-0000-0000-000000000001', 'member', 'admin', now()), "
+                "('40000000-0000-0000-0000-000000000002', :beta, "
+                "'30000000-0000-0000-0000-000000000002', "
+                "'20000000-0000-0000-0000-000000000002', 'member', 'admin', now())"
+            ),
+            {"alpha": alpha_id, "beta": beta_id},
+        )
         connection.execute(text("DROP ROLE IF EXISTS verideploy_rls_test"))
         connection.execute(text("CREATE ROLE verideploy_rls_test NOLOGIN"))
         connection.execute(text("GRANT USAGE ON SCHEMA public TO verideploy_rls_test"))
-        connection.execute(text("GRANT SELECT ON projects, users TO verideploy_rls_test"))
+        connection.execute(
+            text("GRANT SELECT ON projects, users, teams, team_members TO verideploy_rls_test")
+        )
 
     try:
         with postgres_engine.begin() as connection:
@@ -187,7 +212,127 @@ def test_postgres_non_owner_role_is_filtered_by_tenant_rls(postgres_engine):
             assert visible == [(alpha_id, "alpha")]
             members = connection.execute(text("SELECT tenant_id, email FROM users")).all()
             assert members == [(alpha_id, "a@alpha.test")]
+            teams = connection.execute(text("SELECT tenant_id, name FROM teams")).all()
+            assert teams == [(alpha_id, "Alpha Core")]
+            links = connection.execute(text("SELECT tenant_id FROM team_members")).all()
+            assert links == [(alpha_id,)]
     finally:
         with postgres_engine.begin() as connection:
             connection.execute(text("DROP OWNED BY verideploy_rls_test"))
             connection.execute(text("DROP ROLE IF EXISTS verideploy_rls_test"))
+
+
+def test_postgres_every_tenant_owned_table_has_row_level_security(postgres_engine):
+    tenant_tables = {
+        table.name for table in Base.metadata.sorted_tables if "tenant_id" in table.columns
+    }
+    with postgres_engine.connect() as connection:
+        protected = set(
+            connection.scalars(
+                text("SELECT relname FROM pg_class WHERE relrowsecurity AND relkind = 'r'")
+            )
+        )
+    assert {"monitor_targets", "metric_points", "monitor_alerts", "teams"} <= tenant_tables
+    assert tenant_tables - protected == set()
+
+
+def test_postgres_filtered_lists_stats_and_inbox(postgres_engine):
+    from verideploy.domain import queries
+
+    with Session(postgres_engine) as session:
+        tenant = service.create_tenant(session, TenantCreate(slug="lists", name="Lists"))
+        identity = RequestIdentity(tenant_id=tenant.id, actor_id="dev@lists.test", role="developer")
+        project = service.create_project(
+            session,
+            identity,
+            ProjectCreate(slug="shop", name="Shop", repository_url="https://example.com/shop"),
+        )
+        workload = service.create_workload(
+            session,
+            identity,
+            WorkloadCreate(
+                project_id=project.id, name="Shop 100% API", workload_type="application"
+            ),
+        )
+        for seed in "abc":
+            service.create_release(
+                session,
+                identity,
+                ReleaseCreate(
+                    workload_id=workload.id,
+                    commit_sha=seed * 40,
+                    artifact_digest=f"sha256:{seed * 64}",
+                ),
+                f"postgres-list-{seed}",
+            )
+        items, total = queries.list_releases(
+            session, identity, query="100%", sort="status", limit=2, offset=0
+        )
+        assert total == 3 and len(items) == 2
+        assert items[0]["workload_name"] == "Shop 100% API"
+        # An escaped wildcard matches the literal text only.
+        assert queries.list_releases(session, identity, query="10_%")[1] == 0
+        assert queries.release_stats(session, identity, team_id="shared")["pending"] == 3
+        events, event_total = queries.list_audit_events(
+            session, identity, action="release", outcome="success", limit=2
+        )
+        assert event_total == 3 and len(events) == 2
+        assert queries.audit_stats(session, identity, query="RELEASE.CREATED")["all"] == 3
+        assert queries.inbox(session, identity) == []
+
+
+def test_postgres_audit_chain_seals_and_verifies(postgres_engine):
+    from verideploy.domain import governance
+
+    with Session(postgres_engine) as session:
+        tenant = service.create_tenant(session, TenantCreate(slug="chain", name="Chain"))
+        identity = RequestIdentity(tenant_id=tenant.id, actor_id="dev@chain.test", role="developer")
+        for slug in ("one", "two", "three"):
+            service.create_project(
+                session,
+                identity,
+                ProjectCreate(slug=slug, name=slug.title(), repository_url=f"https://e.com/{slug}"),
+            )
+        # JSON details and timestamptz values must hash identically after the round trip.
+        result = governance.verify_chain(session, identity)
+        assert result["valid"] is True
+        assert result["sealed_events"] == 3
+        session.execute(text("UPDATE audit_events SET details = '{\"x\": 1}' WHERE sequence = 2"))
+        session.commit()
+        tampered = governance.verify_chain(session, identity)
+        assert tampered["valid"] is False
+        assert tampered["problems"][0]["sequence"] == 2
+
+
+def test_postgres_job_claims_are_exclusive(postgres_engine):
+    from verideploy import jobs
+    from verideploy.domain.models import BackgroundJob
+
+    with Session(postgres_engine) as session:
+        tenant = service.create_tenant(session, TenantCreate(slug="claims", name="Claims"))
+        identity = RequestIdentity(
+            tenant_id=tenant.id, actor_id="dev@claims.test", role="developer"
+        )
+        project = service.create_project(
+            session,
+            identity,
+            ProjectCreate(slug="svc", name="Service", repository_url="https://e.com/svc"),
+        )
+        workload = service.create_workload(
+            session,
+            identity,
+            WorkloadCreate(project_id=project.id, name="Svc API", workload_type="application"),
+        )
+        release, _ = service.create_release(
+            session,
+            identity,
+            ReleaseCreate(
+                workload_id=workload.id, commit_sha="f" * 40, artifact_digest=f"sha256:{'f' * 64}"
+            ),
+            "postgres-claims-release",
+        )
+        job_id = service.enqueue_evaluation(session, identity, release.id).id
+    with Session(postgres_engine) as first, Session(postgres_engine) as second:
+        assert jobs.claim_job(first, job_id) is True
+        assert jobs.claim_job(second, job_id) is False
+        assert first.get(BackgroundJob, job_id).attempts == 1

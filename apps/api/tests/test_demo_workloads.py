@@ -26,6 +26,9 @@ def test_mcp_server_exposes_structured_release_tools() -> None:
             assert {tool.name for tool in listed.tools} == {
                 "assess_release_readiness",
                 "explain_workload_controls",
+                "get_release_decision",
+                "list_releases_needing_attention",
+                "get_service_health",
             }
             assert all(tool.annotations.read_only_hint is True for tool in listed.tools)
             assert all(tool.annotations.destructive_hint is False for tool in listed.tools)
@@ -71,9 +74,12 @@ def test_agent_discovers_and_calls_mcp_tool() -> None:
     assert [item.action for item in result.trace] == [
         "inspect",
         "discover",
+        "authorize",
         "call_tool",
+        "screen",
         "explain",
     ]
+    assert result.safety.injection_flags == [] and result.safety.denied_tools == []
 
 
 def test_agent_http_api_reports_both_runtimes() -> None:

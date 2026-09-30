@@ -17,12 +17,13 @@ model), `docs/STATUS.md` (current phase and what's authorized), `docs/PROJECT.md
 
 ## Current project state — read this first
 
-**The project is in final feature freeze.** Per `AGENTS.md` and `docs/STATUS.md`, Phases 0–6
-and the runnable agent/MCP extension are complete. Only defect fixes, claim corrections,
-report-template fitting, proof retention, rehearsal, and student learning sign-offs are
-authorized — do not add new product features or services without the user explicitly
-overriding this scope. Do not add a service unless its purpose, resource cost, and phase are
-documented.
+**Phases 0–6 and the runnable agent/MCP extension are complete, and the feature freeze was
+lifted on 2026-09-27 for a six-phase enterprise roadmap** (A teams and service ownership, B
+portal and UX, C audit/retention/compliance, D observability, E scale and deployment, F
+agent/MCP extension; see `docs/STATUS.md`). Phase A (ADR 0025), service monitoring, which
+replaced phase D, (ADR 0026), phase B (ADR 0027), phase C (ADR 0028), phase E (ADR 0029) and phase F (ADR 0030) are done — the roadmap is complete. Work outside that
+roadmap still needs the user's explicit request. Do not add a service unless its purpose,
+resource cost, and phase are documented.
 
 Other durable rules from `AGENTS.md` worth internalizing:
 - Keep the core workload-neutral: applications, AI agents, and MCP servers share the same
@@ -53,8 +54,11 @@ Auth (ADR 0022, 0024): per-organization users with scrypt-hashed passwords in th
 `verideploy`, `admin@verideploy.local` / `VeriDeploy@Admin2026` in development only) creates
 organizations and their first admin via `/api/v1/organizations`; `POST /api/v1/tenants` also
 requires `platform_admin`. `POST /api/v1/auth/login` takes org short name (`tenant_slug`) + email +
-password; `POST /api/v1/auth/password` changes a password; `GET`/`POST /api/v1/users` is admin
-member management. Login failures all return the same `401 invalid_credentials`. Outside
+password; `POST /api/v1/auth/password` changes a password; `GET`/`POST`/`PATCH /api/v1/users`
+is admin member management (role change, deactivation). Teams (ADR 0025): `/api/v1/teams`
+owns projects via `projects.team_id`; developers may only change their own team's services
+(`service.authorize_team_use`), and suspended organizations or deactivated members are refused
+on every request in `api/dependencies.py`. Login failures all return the same `401 invalid_credentials`. Outside
 `development` the API refuses the default HS256 secret and never seeds the default admin
 password. In `development`, protected routes still accept `X-Tenant-ID`/`X-Actor-ID`/`X-Role`
 dev headers (tests use `PLATFORM_HEADERS` from `conftest.py` to create tenants). The UI calls
@@ -110,6 +114,30 @@ npm run test:e2e  # Playwright
 
 To point the dev portal at the API running in kind:
 `VERIDEPLOY_API_TARGET=http://127.0.0.1:30080 npm run dev`
+
+### Worker, load test and HA (ADR 0029)
+
+```bash
+VERIDEPLOY_JOB_DISPATCH=worker PYTHONPATH=apps/api/src .venv/bin/python -m verideploy.worker
+.venv/bin/python deploy/scripts/load_test.py --base-url http://127.0.0.1:8000 --org <org> --email <email> --password <pw>
+kubectl kustomize deploy/kustomize/overlays/ha   # PostgreSQL, 2 API replicas, worker, PDB
+helm lint deploy/helm/verideploy --set secrets.values.database-url=... --set secrets.values.oidc-hs256-secret=...
+```
+
+The worker needs the source tree on `PYTHONPATH` (the installed package cannot find
+`migrations/`). Job claims are one conditional UPDATE in `jobs.py`; never read-then-write job
+status. Migrations take a PostgreSQL advisory lock in `migrations/env.py`.
+
+### Demo company
+
+```bash
+.venv/bin/python deploy/scripts/seed_demo_company.py [--live] [--recover]
+```
+
+Seeds the fictional Brightpath Commerce (org `brightpath`, password `Brightpath@Demo2026`,
+12 members in every role, 4 teams, 10 services, 24 h of telemetry) through the public API of a
+development server; see `docs/operations/DEMO-COMPANY.md`. `apps/api/tests/test_demo_company.py`
+runs it against the test app, so API changes that break it fail the suite.
 
 ### Full stack / Kubernetes
 
@@ -190,11 +218,17 @@ RLS coverage and a non-owner isolation test when touched.
 
 React 19 + TypeScript + Vite, semantic CSS design tokens (no CSS framework), Lucide icons.
 Routed SaaS layout (ADR 0023, `docs/ux/DESIGN-SYSTEM.md`): `router.ts` is a dependency-free
-hash router (`#/`, `#/releases`, `#/releases/:id`, `#/audit`, `#/services`, `#/members`,
-`#/organizations`, `#/settings`);
-`App.tsx` owns session, theme and shared data and renders the shell (sidebar, top bar,
+hash router (`#/`, `#/inbox`, `#/releases` (`?status=&team=&workload=`), `#/releases/:id`,
+`#/compare?a=&b=`, `#/compliance`, `#/system`, `#/services` (catalog), `#/monitoring`,
+`#/monitoring/:workloadId`, `#/teams`,
+`#/teams/:id`, `#/audit`, `#/runtime`, `#/members`, `#/organizations`, `#/settings`);
+`App.tsx` owns session, theme and summary data (status counts, five recent releases, recent
+activity, inbox count); Releases and Audit log fetch their own server pages
+(`domain/queries.py`, `X-Total-Count`), and renders the shell (sidebar, top bar,
 `components/Shell.tsx` scenario/account menus and toasts) around `pages/*`. `api.ts` is the
 single API client boundary and sends `Authorization: Bearer` from the stored `TenantContext`.
+The guided tour (`tour.ts`, `components/Tour.tsx`) points at `data-tour` attributes on the shell;
+keep them when changing the sidebar or top bar (`docs/ux/DESIGN-SYSTEM.md`, Guided Tour).
 Shared primitives live in `components/ui.tsx`; formatting in `format.ts` — use
 `parseApiDate`/`formatDateTime` for API timestamps, which are UTC without an offset.
 
@@ -206,6 +240,35 @@ file with more than one `render` must call `cleanup()` in its own `afterEach`. B
 calling portal UI work done, check `docs/ux/FRONTEND-QUALITY-STANDARD.md` — async views need
 loading/empty/partial/stale/error/success states, and destructive/approval/promotion/rollback
 actions need consequence-aware confirmation.
+
+### MCP authorization and agent safety (ADR 0030)
+
+MCP tokens (`/auth/mcp-token`) have audience `verideploy-mcp`; the API refuses them. Live MCP
+tools reach the API only by `/auth/token-exchange` (viewer role, `act` claim) in
+`demo_workloads/mcp_server.py` (`ControlPlane`); never forward a user's token. The agent picks
+tools from request fields only, calls only `TOOL_POLICY` tools declared read-only, screens for
+injection and guards model output; `python -m verideploy.demo_workloads.redteam` must stay
+all-pass. Errors raised inside an MCP `Client` session come out as ExceptionGroups, so the
+agent returns failures from `_call` instead of raising inside the session.
+
+### Audit chain, retention and compliance (ADR 0028)
+
+Audit events are written unsealed and sealed into a per-organization hash chain by
+`governance.seal_chain`, run by the background loop (`VERIDEPLOY_BACKGROUND_ENABLED`; off in
+tests) and before every verify or export. The hash formula in `security/audit_chain.py` is
+frozen at version 1: never change what it hashes without a new version. Retention prunes raw
+reports but must keep the payload keys `domain/policy.py` reads. Legal-hold fields stay off
+`ReleaseRead` so evidence-bundle hashes are stable.
+
+### Service monitoring (ADR 0026)
+
+`observability/http_metrics.py` is the standard-library metrics middleware mounted in all three
+processes. `monitoring_collector.py` probes and scrapes allowlisted targets from a background
+thread started in `main.py`'s lifespan (`VERIDEPLOY_MONITORING_ENABLED`; tests set it to
+false and call `collect_once` with an `httpx.MockTransport`). `domain/monitoring.py` holds
+per-minute rollups, objectives, release-attributed alerts and queries. Monitoring URLs are a
+server-side request path: keep `VERIDEPLOY_MONITORING_ALLOWED_HOSTS` narrow. Chart colors come
+from `--chart-series`, validated separately from the brand color.
 
 ## Documentation map
 

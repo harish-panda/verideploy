@@ -1,11 +1,12 @@
-import { CheckCircle2, KeyRound, LoaderCircle, LockKeyhole, XCircle } from 'lucide-react'
-import { useState } from 'react'
+import { Archive, CheckCircle2, KeyRound, LoaderCircle, LockKeyhole, UsersRound, XCircle } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, changePassword } from '../api'
+import { ApiError, applyRetention, changePassword, getRetentionPreview, getTenantControls, updateTenantControls } from '../api'
 import { TeamPanel } from '../components/TeamPanel'
-import { CopyButton, PageHeader } from '../components/ui'
+import { ConfirmDialog, CopyButton, PageHeader, SkeletonRows, Timestamp } from '../components/ui'
 import { canManageMembers, ROLE_LABELS } from '../roles'
-import type { TenantContext } from '../types'
+import { href } from '../router'
+import type { RetentionPreview, TenantContext, TenantControls } from '../types'
 
 export function MembersPage({ context }: { context: TenantContext }) {
   return (
@@ -49,6 +50,8 @@ export function SettingsPage({ context }: { context: TenantContext }) {
           </div>
         </section>
       </div>
+      <TeamOwnershipSetting context={context} />
+      <RetentionSetting context={context} />
       <ChangePassword context={context} />
     </>
   )
@@ -99,6 +102,156 @@ function ChangePassword({ context }: { context: TenantContext }) {
           <div><button className="button button--primary" disabled={saving}>{saving ? <LoaderCircle className="spin" /> : null}{saving ? 'Saving…' : 'Update password'}</button></div>
         </form>
       </div>
+    </section>
+  )
+}
+
+function TeamOwnershipSetting({ context }: { context: TenantContext }) {
+  const [controls, setControls] = useState<TenantControls | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const admin = canManageMembers(context.role)
+
+  const load = useCallback(async () => {
+    setError(null)
+    try {
+      setControls(await getTenantControls(context))
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'Organization policy could not be loaded.')
+    }
+  }, [context])
+
+  useEffect(() => {
+    // Fetching server state is the intended external synchronization for this card.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load()
+  }, [load])
+
+  const required = controls?.require_team_ownership ?? false
+  return (
+    <section className="card" aria-labelledby="ownership-title">
+      <div className="card__header">
+        <div><h2 id="ownership-title">Team ownership</h2><p>Whether developers may work on projects that no team owns.</p></div>
+        <UsersRound className="muted-icon" aria-hidden="true" />
+      </div>
+      <div className="card__body">
+        {error ? (
+          <p className="inline-alert inline-alert--danger" role="alert"><XCircle aria-hidden="true" />{error} <button className="text-button" onClick={() => void load()}>Retry</button></p>
+        ) : controls === null ? (
+          <SkeletonRows rows={2} label="Loading organization policy" />
+        ) : (
+          <div className="setting-row">
+            <div>
+              <strong>{required ? 'Every project must have an owning team' : 'Shared projects are allowed'}</strong>
+              <p className="muted">
+                {required
+                  ? 'Developers can only change projects owned by one of their teams. Admins can still work on shared projects and assign owners.'
+                  : 'Team-owned projects are always limited to their team. Projects without an owner can be changed by any developer.'}
+                {' '}<a href={href.services}>See which projects are shared</a>.
+              </p>
+              {controls.updated_by && <small className="muted">Last changed by {controls.updated_by}</small>}
+            </div>
+            {admin ? (
+              <button type="button" role="switch" aria-checked={required} aria-label="Require team ownership" className={`switch ${required ? 'is-on' : ''}`} onClick={() => setConfirming(true)}><span aria-hidden="true" /></button>
+            ) : (
+              <span className="pill pill--neutral">{required ? 'Required' : 'Optional'}</span>
+            )}
+          </div>
+        )}
+      </div>
+      {confirming && controls && (
+        <ConfirmDialog
+          title={required ? 'Allow shared projects again?' : 'Require team ownership?'}
+          consequences={required ? [
+            'Any developer will be able to change projects that have no owning team.',
+            'Team-owned projects stay limited to their own team.',
+          ] : [
+            'Developers will be refused on every project that has no owning team, starting with their next request.',
+            'New projects created by developers must belong to one of their teams.',
+            'Admins keep access and can assign owners from Services.',
+          ]}
+          confirmLabel={required ? 'Allow shared projects' : 'Require ownership'}
+          tone="primary"
+          onClose={() => setConfirming(false)}
+          onConfirm={async () => {
+            setControls(await updateTenantControls(context, { require_team_ownership: !required }))
+            setConfirming(false)
+          }}
+        />
+      )}
+    </section>
+  )
+}
+
+function RetentionSetting({ context }: { context: TenantContext }) {
+  const [preview, setPreview] = useState<RetentionPreview | null>(null)
+  const [controls, setControls] = useState<TenantControls | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const [result, setResult] = useState<string | null>(null)
+  const admin = canManageMembers(context.role)
+
+  const load = useCallback(async () => {
+    setError(null)
+    try {
+      const [nextPreview, nextControls] = await Promise.all([getRetentionPreview(context), getTenantControls(context)])
+      setPreview(nextPreview)
+      setControls(nextControls)
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'Retention could not be loaded.')
+    }
+  }, [context])
+
+  useEffect(() => {
+    // Fetching server state is the intended external synchronization for this card.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load()
+  }, [load])
+
+  return (
+    <section className="card" aria-labelledby="retention-title">
+      <div className="card__header">
+        <div><h2 id="retention-title">Evidence retention</h2><p>Old raw scan reports are removed; their hashes, facts and every decision are kept.</p></div>
+        <Archive className="muted-icon" aria-hidden="true" />
+      </div>
+      <div className="card__body">
+        {result && <p className="inline-alert inline-alert--success" role="status"><CheckCircle2 aria-hidden="true" />{result}</p>}
+        {error ? (
+          <p className="inline-alert inline-alert--danger" role="alert"><XCircle aria-hidden="true" />{error} <button className="text-button" onClick={() => void load()}>Retry</button></p>
+        ) : preview === null || controls === null ? (
+          <SkeletonRows rows={2} label="Loading retention" />
+        ) : (
+          <div className="setting-row">
+            <dl className="detail-list retention-list">
+              <div><dt>Keep raw reports for</dt><dd>{controls.evidence_retention_days} days (before <Timestamp value={preview.evidence_cutoff} />)</dd></div>
+              <div><dt>Ready to prune</dt><dd>{preview.evidence_candidates} scan report{preview.evidence_candidates === 1 ? '' : 's'}</dd></div>
+              <div><dt>Kept by legal holds</dt><dd>{preview.evidence_held}</dd></div>
+              <div><dt>Already pruned</dt><dd>{preview.evidence_pruned}</dd></div>
+              <div><dt>Audit events</dt><dd>Never deleted, so the hash chain stays whole; {preview.audit_candidates} are older than {controls.audit_retention_days} days. Export them from the Audit log to archive them.</dd></div>
+            </dl>
+            {admin && <button type="button" className="button button--secondary" disabled={preview.evidence_candidates === 0} onClick={() => setConfirming(true)}><Archive /> Apply retention</button>}
+          </div>
+        )}
+      </div>
+      {confirming && preview && (
+        <ConfirmDialog
+          title={`Prune ${preview.evidence_candidates} old scan report${preview.evidence_candidates === 1 ? '' : 's'}?`}
+          consequences={[
+            'The raw reports are deleted and cannot be downloaded again.',
+            'Content hashes, summary facts and every decision stay, so past decisions remain explainable.',
+            `${preview.evidence_held} report${preview.evidence_held === 1 ? '' : 's'} on legal hold will be kept.`,
+            'Evidence bundles of pruned releases will show the reports as pruned.',
+          ]}
+          confirmLabel="Prune reports"
+          onClose={() => setConfirming(false)}
+          onConfirm={async () => {
+            const applied = await applyRetention(context)
+            setConfirming(false)
+            setResult(`Pruned ${applied.evidence_pruned} report${applied.evidence_pruned === 1 ? '' : 's'}; ${applied.evidence_held} kept by legal holds.`)
+            void load()
+          }}
+        />
+      )}
     </section>
   )
 }

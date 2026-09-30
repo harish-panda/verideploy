@@ -23,6 +23,8 @@ const release = {
   commit_sha: 'a'.repeat(40), artifact_digest: `sha256:${'b'.repeat(64)}`,
   state: 'blocked', evidence_revision: 5, created_by: 'harish-demo',
   created_at: '2026-09-12T12:00:00Z',
+  workload_name: 'Checkout API', workload_type: 'application', project_id: 'project-demo',
+  project_name: 'Checkout', team_id: null, team_name: null,
 }
 
 test.beforeEach(async ({ page }) => {
@@ -32,7 +34,10 @@ test.beforeEach(async ({ page }) => {
   })
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname
-    if (path.endsWith('/releases')) return route.fulfill({ json: [release] })
+    if (path.endsWith('/releases/stats')) return route.fulfill({ json: { all: 1, approved: 0, warning: 0, blocked: 1, pending: 0 } })
+    if (path.endsWith('/releases')) return route.fulfill({ json: [release], headers: { 'X-Total-Count': '1' } })
+    if (path.endsWith('/audit-events/stats')) return route.fulfill({ json: { all: 1, success: 1, failure: 0 } })
+    if (path.endsWith('/inbox') || path.endsWith('/teams')) return route.fulfill({ json: [] })
     if (path.endsWith('/audit-events')) return route.fulfill({ json: [{ id: 'audit-1', actor_id: 'harish-demo', action: 'release.evaluated', target_type: 'release', target_id: release.id, outcome: 'success', details: {}, occurred_at: '2026-09-12T12:02:00Z' }] })
     if (path.endsWith(`/releases/${release.id}`)) return route.fulfill({ json: { ...release, workload: { id: 'workload-demo', tenant_id: 'tenant-demo', project_id: 'project-demo', name: 'Checkout API', workload_type: 'application', profile: { profile_version: '1', service_account: 'verideploy' }, created_at: '2026-09-12T12:00:00Z' }, evidence: [{ id: 'ev-1', release_id: release.id, kind: 'vulnerability_scan', status: 'fail', source: 'trivy', content_hash: 'c'.repeat(64), subject_digest: release.artifact_digest, report_format: 'trivy-json', schema_version: '2', tool_version: '0.69.1', integrity_verified: true, payload: { critical: 2, high: 3 }, observed_at: '2026-09-12T12:01:00Z' }], decisions: [{ id: 'decision-1', release_id: release.id, policy_version: 'phase2-v1', evidence_revision: 5, outcome: 'blocked', summary: 'One or more mandatory release-safety gates failed.', decided_at: '2026-09-12T12:02:00Z', rule_results: [{ rule_id: 'vulnerabilities.no_critical', outcome: 'fail', severity: 'critical', message: 'Critical vulnerabilities were found.', remediation: 'Patch or replace the affected dependency.' }] }], deployments: [], rollouts: [] } })
     return route.fulfill({ status: 404, json: { detail: 'Not found' } })
@@ -42,7 +47,7 @@ test.beforeEach(async ({ page }) => {
 test('shows an explainable blocked release and supports keyboard navigation', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: /Welcome back/ })).toBeVisible()
-  await page.getByRole('link', { name: /sha256:bbbbbbbbbbbb/ }).click()
+  await page.getByRole('link', { name: /Checkout API/ }).first().click()
   await expect(page).toHaveURL(/#\/releases\/release-demo$/)
   await expect(page.getByLabel('Release status: Blocked').first()).toBeVisible()
   await expect(page.getByText('Critical vulnerabilities were found.')).toBeVisible()

@@ -1,0 +1,10 @@
+# Voluntary disruptions (node drains, upgrades) always leave one API replica serving.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: verideploy-api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: verideploy-api

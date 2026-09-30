@@ -17,6 +17,10 @@ services:
     build: .
     environment:
       VERIDEPLOY_DATABASE_URL: postgresql+psycopg://verideploy:verideploy@postgres:5432/verideploy
+      # Where "Monitor the runtime lab" points the built-in collector inside this network.
+      VERIDEPLOY_RUNTIME_API_URL: http://api:8000
+      VERIDEPLOY_RUNTIME_AGENT_URL: http://agent:8001
+      VERIDEPLOY_RUNTIME_MCP_URL: http://mcp-server:8002
     ports:
       - "8000:8000"
     depends_on:
@@ -43,6 +47,9 @@ services:
       - "8002"
     environment:
       VERIDEPLOY_MCP_HOST: 0.0.0.0
+      # Live tools read through token exchange with the control plane (ADR 0030).
+      VERIDEPLOY_CONTROL_PLANE_URL: http://api:8000
+      VERIDEPLOY_MCP_PUBLIC_URL: http://127.0.0.1:8002
     ports:
       - "127.0.0.1:8002:8002"
     healthcheck:
@@ -83,6 +90,36 @@ services:
       interval: 5s
       timeout: 4s
       retries: 12
+
+  # Optional observability add-on (ADR 0026): about 350 MB of memory, off by default.
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    profiles: ["observability"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - api
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    profiles: ["observability"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${VERIDEPLOY_GRAFANA_ADMIN_PASSWORD:-change-me-locally}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./deploy/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      - prometheus
 
   postgres-test:
     image: postgres:17-alpine

@@ -64,7 +64,7 @@ test('runs promoted, aborted, and blocked releases through the real control plan
   await expect(page.getByText('Sign-in is locked to this server')).toBeVisible()
   await page.screenshot({ path: '../../docs/evidence/screenshots/phase5-mcp-server.png', fullPage: true })
 
-  await page.getByRole('link', { name: 'Services' }).click()
+  await page.getByRole('link', { name: 'Runtime lab' }).click()
   const runtimeLab = page.getByRole('region', { name: 'Live services' })
   await runtimeLab.getByRole('button', { name: 'Check services' }).click()
   await expect(runtimeLab.getByText('ready', { exact: true })).toHaveCount(3)

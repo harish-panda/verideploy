@@ -1,8 +1,8 @@
-import { Building2, CheckCircle2, LoaderCircle, Plus, Search, XCircle } from 'lucide-react'
+import { Building2, CheckCircle2, LoaderCircle, Pause, Play, Plus, Search, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, createOrganization, listOrganizations } from '../api'
-import { EmptyState, Modal, PageHeader, SkeletonRows, Timestamp } from '../components/ui'
+import { ApiError, createOrganization, listOrganizations, setOrganizationStatus } from '../api'
+import { ConfirmDialog, EmptyState, Modal, PageHeader, SkeletonRows, Timestamp } from '../components/ui'
 import type { Organization, TenantContext } from '../types'
 
 function toSlug(name: string) {
@@ -15,6 +15,7 @@ export function OrganizationsPage({ context }: { context: TenantContext }) {
   const [creating, setCreating] = useState(false)
   const [created, setCreated] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [toggling, setToggling] = useState<Organization | null>(null)
 
   const load = useCallback(async () => {
     setError(null)
@@ -62,10 +63,10 @@ export function OrganizationsPage({ context }: { context: TenantContext }) {
         ) : (
           <div className="table-wrap">
             <table className="data-table" aria-label="Organizations">
-              <thead><tr><th scope="col">Organization</th><th scope="col">Short name</th><th scope="col">Created</th></tr></thead>
+              <thead><tr><th scope="col">Organization</th><th scope="col">Short name</th><th scope="col">Status</th><th scope="col" className="hide-sm">Created</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {visible.map((organization) => (
-                  <tr key={organization.id}>
+                  <tr key={organization.id} className={organization.status === 'suspended' ? 'row--muted' : undefined}>
                     <td>
                       <span className="member">
                         <span className="tenant-card__mark" aria-hidden="true">{organization.name.charAt(0).toUpperCase()}</span>
@@ -73,7 +74,15 @@ export function OrganizationsPage({ context }: { context: TenantContext }) {
                       </span>
                     </td>
                     <td><code className="code-chip">{organization.slug}</code></td>
-                    <td className="muted nowrap"><Timestamp value={organization.created_at} /></td>
+                    <td>{organization.status === 'suspended' ? <span className="pill pill--danger">Suspended</span> : <span className="pill pill--success">Active</span>}</td>
+                    <td className="muted nowrap hide-sm"><Timestamp value={organization.created_at} /></td>
+                    <td className="cell-actions">
+                      {organization.id !== context.id && (
+                        <button type="button" className="button button--ghost button--sm" onClick={() => { setCreated(null); setToggling(organization) }}>
+                          {organization.status === 'suspended' ? <><Play /> Reactivate</> : <><Pause /> Suspend</>}
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -81,6 +90,28 @@ export function OrganizationsPage({ context }: { context: TenantContext }) {
           </div>
         )}
       </section>
+      {toggling && (
+        <ConfirmDialog
+          title={toggling.status === 'suspended' ? `Reactivate ${toggling.name}?` : `Suspend ${toggling.name}?`}
+          consequences={toggling.status === 'suspended' ? [
+            'Its members can sign in again, and CI can submit releases again.',
+            'Nothing was deleted while it was suspended.',
+          ] : [
+            'Every member is signed out at once and cannot sign in.',
+            'Every API call for this organization, including CI, is refused.',
+            'Its releases, evidence and audit log are kept, and you can reactivate it later.',
+          ]}
+          confirmLabel={toggling.status === 'suspended' ? 'Reactivate organization' : 'Suspend organization'}
+          tone={toggling.status === 'suspended' ? 'primary' : 'danger'}
+          onClose={() => setToggling(null)}
+          onConfirm={async () => {
+            const updated = await setOrganizationStatus(context, toggling.id, toggling.status === 'suspended' ? 'active' : 'suspended')
+            setToggling(null)
+            setOrganizations((current) => (current ?? []).map((item) => (item.id === updated.id ? updated : item)))
+            setCreated(updated.status === 'suspended' ? `${updated.name} is suspended.` : `${updated.name} is active again.`)
+          }}
+        />
+      )}
       {creating && (
         <NewOrganizationDialog
           context={context}

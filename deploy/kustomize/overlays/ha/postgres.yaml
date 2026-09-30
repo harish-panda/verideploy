@@ -1,0 +1,81 @@
+# A single PostgreSQL instance with a persistent volume. It removes SQLite's single-writer limit
+# so the API can scale out; database failover itself needs a managed service or an operator.
+apiVersion: v1
+kind: Service
+metadata:
+  name: verideploy-postgres
+  labels:
+    app.kubernetes.io/name: verideploy-postgres
+spec:
+  selector:
+    app.kubernetes.io/name: verideploy-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: verideploy-postgres
+  labels:
+    app.kubernetes.io/name: verideploy-postgres
+    app.kubernetes.io/part-of: verideploy
+spec:
+  serviceName: verideploy-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: verideploy-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: verideploy-postgres
+        app.kubernetes.io/part-of: verideploy
+    spec:
+      securityContext:
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: verideploy
+            - name: POSTGRES_USER
+              value: verideploy
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: verideploy-secrets
+                  key: postgres-password
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "verideploy", "-d", "verideploy"]
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 2Gi

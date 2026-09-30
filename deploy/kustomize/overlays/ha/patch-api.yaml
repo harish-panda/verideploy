@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: verideploy-api
+spec:
+  replicas: 2
+  template:
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: verideploy-api
+      containers:
+        - name: api
+          env:
+            - name: VERIDEPLOY_ENVIRONMENT
+              value: staging
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: verideploy-secrets
+                  key: postgres-password
+            - name: VERIDEPLOY_DATABASE_URL
+              value: postgresql+psycopg://verideploy:$(POSTGRES_PASSWORD)@verideploy-postgres:5432/verideploy
+            - name: VERIDEPLOY_OIDC_HS256_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: verideploy-secrets
+                  key: oidc-hs256-secret
+            - name: VERIDEPLOY_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: verideploy-secrets
+                  key: bootstrap-admin-password
+            - name: VERIDEPLOY_MCP_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: verideploy-secrets
+                  key: mcp-client-secret
+            # Replicas only serve requests; the worker runs jobs, sealing and monitoring.
+            - name: VERIDEPLOY_BACKGROUND_ENABLED
+              value: "false"
+            - name: VERIDEPLOY_JOB_DISPATCH
+              value: worker
+          startupProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 3
+            failureThreshold: 40

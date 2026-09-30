@@ -1,26 +1,36 @@
-import { Building2, ChevronRight, FileClock, LayoutDashboard, Menu, Moon, RefreshCw, Rocket, ServerCog, Settings, Sun, Users, X, XCircle } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { Activity, Boxes, Building2, CircleHelp, Gauge, Inbox, ShieldCheck, ChevronRight, FileClock, FlaskConical, LayoutDashboard, Menu, Moon, RefreshCw, Rocket, Settings, Sun, Users, UsersRound, X, XCircle } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ApiError, isSessionExpired, listAudit, listReleases, runScenario } from './api'
+import { ApiError, getInbox, getReleaseStats, isSessionExpired, listAudit, listReleases, runScenario } from './api'
 import { Brand } from './components/Brand'
+import { LiveAgentPanel } from './components/LiveAgentPanel'
 import { RuntimeWorkloadsPanel } from './components/RuntimeWorkloadsPanel'
 import { ScenarioMenu, Toasts, UserMenu } from './components/Shell'
+import { Tour, TourPrompt } from './components/Tour'
 import type { Toast } from './components/Shell'
 import { PageHeader } from './components/ui'
 import { relativeTime } from './format'
 import { AuditLogPage } from './pages/AuditLog'
+import { ComparePage } from './pages/Compare'
+import { CompliancePage } from './pages/Compliance'
+import { InboxPage } from './pages/Inbox'
+import { MonitoringPage, ServiceMonitoringPage } from './pages/Monitoring'
 import { OverviewPage } from './pages/Overview'
 import { ReleaseDetailPage } from './pages/ReleaseDetail'
 import { ReleasesPage } from './pages/Releases'
+import { ServicesPage } from './pages/Services'
+import { TeamDetailPage, TeamsPage } from './pages/Teams'
 import { OrganizationsPage } from './pages/Organizations'
 import { MembersPage, SettingsPage } from './pages/Settings'
 import { SignIn } from './pages/SignIn'
+import { SystemPage } from './pages/System'
 import { canManageMembers, canManageOrganizations } from './roles'
 import { href, navigate, useRoute } from './router'
 import type { Route } from './router'
 import { SCENARIOS } from './scenarios'
+import { markTourSeen, tourFor, tourSeen } from './tour'
 import type { ScenarioKind } from './scenarios'
-import type { AuditEvent, PortalRole, Release, TenantContext } from './types'
+import type { AuditEvent, PortalRole, ReleaseListItem, ReleaseStats, TenantContext } from './types'
 
 const STORAGE_KEY = 'verideploy.tenant-context'
 const THEME_KEY = 'verideploy.theme'
@@ -55,19 +65,31 @@ function loadTheme(): 'dark' | 'light' {
 const PAGE_TITLES: Record<Route['page'], string> = {
   overview: 'Overview',
   releases: 'Releases',
+  inbox: 'Inbox',
+  compare: 'Compare releases',
   release: 'Release',
   audit: 'Audit log',
-  runtime: 'Services',
+  compliance: 'Compliance',
+  services: 'Services',
+  monitoring: 'Monitoring',
+  service: 'Service monitoring',
+  teams: 'Teams',
+  team: 'Team',
+  runtime: 'Runtime lab',
   members: 'Members',
   organizations: 'Organizations',
   settings: 'Settings',
+  system: 'System',
 }
 
 function App() {
   const route = useRoute()
   const [context, setContext] = useState<TenantContext | null>(loadContext)
-  const [releases, setReleases] = useState<Release[] | null>(null)
+  // Only summaries live here; list pages fetch their own filtered pages from the server.
+  const [stats, setStats] = useState<ReleaseStats | null>(null)
+  const [releases, setReleases] = useState<ReleaseListItem[] | null>(null)
   const [audit, setAudit] = useState<AuditEvent[] | null>(null)
+  const [inboxCount, setInboxCount] = useState<number | null>(null)
   const [version, setVersion] = useState(0)
   const [updatedAt, setUpdatedAt] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -77,6 +99,12 @@ function App() {
   const [toasts, setToasts] = useState<Toast[]>([])
   const [theme, setTheme] = useState<'dark' | 'light'>(loadTheme)
   const [mobileNav, setMobileNav] = useState(false)
+  const [touring, setTouring] = useState(false)
+  // Offer the walkthrough once per person on their first visit from this browser.
+  const [tourPrompt, setTourPrompt] = useState(() => {
+    const stored = loadContext()
+    return stored ? !tourSeen(stored) : false
+  })
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -99,8 +127,14 @@ function App() {
   const signOut = useCallback((reason?: string) => {
     localStorage.removeItem(STORAGE_KEY)
     setContext(null)
+    setStats(null)
     setReleases(null)
     setAudit(null)
+    setInboxCount(null)
+    setTouring(false)
+    setTourPrompt(false)
+    // Toasts describe the previous session's actions, so they must not carry over to the next user.
+    setToasts([])
     setNotice(reason ?? null)
     navigate(href.overview)
   }, [])
@@ -111,9 +145,16 @@ function App() {
     setRefreshing(true)
     setError(null)
     try {
-      const [nextReleases, nextAudit] = await Promise.all([listReleases(activeContext), listAudit(activeContext)])
-      setReleases(nextReleases)
-      setAudit(nextAudit)
+      const [nextReleases, nextStats, nextAudit, nextInbox] = await Promise.all([
+        listReleases(activeContext, { limit: 5 }),
+        getReleaseStats(activeContext),
+        listAudit(activeContext, { limit: 12 }),
+        getInbox(activeContext),
+      ])
+      setReleases(nextReleases.items)
+      setStats(nextStats)
+      setAudit(nextAudit.items)
+      setInboxCount(nextInbox.length)
       setUpdatedAt(new Date().toISOString())
       setVersion((value) => value + 1)
     } catch (reason) {
@@ -129,6 +170,17 @@ function App() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (context) void refresh(context)
   }, [context, refresh])
+
+  // Pages that show the shared release list or audit trail refetch on entry, so changes made on
+  // other pages (members, owners, settings) never appear stale.
+  const previousPage = useRef(route.page)
+  useEffect(() => {
+    // Only a change of page refetches; the context effect above already covers sign-in.
+    if (previousPage.current === route.page) return
+    previousPage.current = route.page
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (context && ['overview', 'releases', 'audit', 'inbox'].includes(route.page)) void refresh(context)
+  }, [context, refresh, route.page])
 
   function pushToast(toast: Omit<Toast, 'id'>) {
     const id = Date.now() + Math.random()
@@ -157,30 +209,50 @@ function App() {
   function saveContext(next: TenantContext) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
     setNotice(null)
+    setTourPrompt(!tourSeen(next))
     setContext(next)
     navigate(href.overview)
+  }
+
+  function startTour() {
+    if (!context) return
+    markTourSeen(context, 'started')
+    setTourPrompt(false)
+    setMobileNav(false)
+    setTouring(true)
+  }
+
+  function endTour(completed: boolean) {
+    if (context) markTourSeen(context, completed ? 'finished' : 'dismissed')
+    setTouring(false)
   }
 
   if (!context) return <SignIn onComplete={saveContext} theme={theme} setTheme={setTheme} notice={notice} />
 
   const canRunScenarios = context.role ? WRITER_ROLES.includes(context.role) : false
   // Table pages fit the window and scroll inside their card; other pages scroll normally.
-  const fillsWindow = ['releases', 'audit', 'members', 'organizations'].includes(route.page)
+  const fillsWindow = ['releases', 'services', 'teams', 'audit', 'members', 'organizations'].includes(route.page)
   const nav: { pages: Route['page'][]; to: string; label: string; icon: ReactNode; badge?: number }[] = [
     { pages: ['overview'], to: href.overview, label: 'Overview', icon: <LayoutDashboard /> },
-    { pages: ['releases', 'release'], to: href.releases(), label: 'Releases', icon: <Rocket />, badge: releases?.length },
+    { pages: ['inbox'], to: href.inbox, label: 'Inbox', icon: <Inbox />, badge: inboxCount || undefined },
+    { pages: ['releases', 'release', 'compare'], to: href.releases(), label: 'Releases', icon: <Rocket />, badge: stats?.all },
+    { pages: ['services'], to: href.services, label: 'Services', icon: <Boxes /> },
+    { pages: ['monitoring', 'service'], to: href.monitoring(), label: 'Monitoring', icon: <Activity /> },
+    { pages: ['teams', 'team'], to: href.teams, label: 'Teams', icon: <UsersRound /> },
     { pages: ['audit'], to: href.audit, label: 'Audit log', icon: <FileClock /> },
-    { pages: ['runtime'], to: href.runtime, label: 'Services', icon: <ServerCog /> },
+    { pages: ['compliance'], to: href.compliance, label: 'Compliance', icon: <ShieldCheck /> },
+    { pages: ['runtime'], to: href.runtime, label: 'Runtime lab', icon: <FlaskConical /> },
   ]
   const adminNav: typeof nav = [
     ...(canManageMembers(context.role) ? [{ pages: ['members'] as Route['page'][], to: href.members, label: 'Members', icon: <Users /> }] : []),
     ...(canManageOrganizations(context.role) ? [{ pages: ['organizations'] as Route['page'][], to: href.organizations, label: 'Organizations', icon: <Building2 /> }] : []),
+    ...(canManageOrganizations(context.role) ? [{ pages: ['system'] as Route['page'][], to: href.system, label: 'System', icon: <Gauge /> }] : []),
     { pages: ['settings'], to: href.settings, label: 'Settings', icon: <Settings /> },
   ]
   const renderNav = (items: typeof nav) => items.map((item) => {
     const active = item.pages.includes(route.page)
     return (
-      <a key={item.label} className={`nav-item ${active ? 'nav-item--active' : ''}`} href={item.to} aria-current={active ? 'page' : undefined}>
+      <a key={item.label} className={`nav-item ${active ? 'nav-item--active' : ''}`} href={item.to} data-tour={`nav-${item.pages[0]}`} aria-current={active ? 'page' : undefined}>
         {item.icon}<span>{item.label}</span>{item.badge !== undefined && <span className="nav-item__badge">{item.badge}</span>}
       </a>
     )
@@ -195,7 +267,7 @@ function App() {
           <a href={href.overview} className="sidebar__logo"><Brand /></a>
           <button className="icon-button mobile-only" onClick={() => setMobileNav(false)} aria-label="Close navigation"><X /></button>
         </div>
-        <div className="tenant-card" title={`Organization ID ${context.id}`}>
+        <div className="tenant-card" data-tour="organization" title={`Organization ID ${context.id}`}>
           <span className="tenant-card__mark" aria-hidden="true">{context.name.charAt(0).toUpperCase()}</span>
           <span className="tenant-card__text"><strong>{context.name}</strong><small>{context.slug ?? context.id.slice(0, 8)}</small></span>
         </div>
@@ -206,7 +278,7 @@ function App() {
           {renderNav(adminNav)}
         </nav>
         <div className="sidebar__foot">
-          <UserMenu context={context} theme={theme} setTheme={setTheme} onSignOut={() => signOut()} />
+          <UserMenu context={context} theme={theme} setTheme={setTheme} onSignOut={() => signOut()} onTour={startTour} />
         </div>
       </aside>
 
@@ -218,15 +290,20 @@ function App() {
             <ChevronRight aria-hidden="true" className="hide-sm" />
             {route.page === 'release' ? (
               <><a href={href.releases()}>Releases</a><ChevronRight aria-hidden="true" /><span aria-current="page" className="mono">{route.id.slice(0, 8)}</span></>
+            ) : route.page === 'service' ? (
+              <><a href={href.monitoring()}>Monitoring</a><ChevronRight aria-hidden="true" /><span aria-current="page" className="mono">{route.id.slice(0, 8)}</span></>
+            ) : route.page === 'team' ? (
+              <><a href={href.teams}>Teams</a><ChevronRight aria-hidden="true" /><span aria-current="page" className="mono">{route.id.slice(0, 8)}</span></>
             ) : (
               <span aria-current="page">{PAGE_TITLES[route.page]}</span>
             )}
           </nav>
           <div className="topbar__actions">
             <span className="env-pill hide-sm" title="Releases from this portal deploy to the local staging environment"><span className="env-pill__dot" aria-hidden="true" />Staging</span>
-            {!canRunScenarios && <span className="pill pill--neutral hide-sm">View only</span>}
+            {context.role === 'viewer' && <span className="pill pill--neutral hide-sm">View only</span>}
             <span className="updated hide-md" aria-live="polite">{refreshing ? 'Refreshing…' : updatedAt ? `Updated ${relativeTime(updatedAt)}` : ''}</span>
             <button className="icon-button" onClick={() => void refresh(context)} aria-label="Refresh data" disabled={refreshing}><RefreshCw className={refreshing ? 'spin' : ''} /></button>
+            <button className="icon-button" data-tour="help" onClick={startTour} aria-label="Take the tour" title="Take the tour"><CircleHelp /></button>
             <button className="icon-button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Use ${theme === 'dark' ? 'light' : 'dark'} theme`}>
               {theme === 'dark' ? <Sun /> : <Moon />}
             </button>
@@ -241,21 +318,39 @@ function App() {
               <button className="icon-button icon-button--sm" onClick={() => setError(null)} aria-label="Dismiss error"><X /></button>
             </div>
           )}
-          {route.page === 'overview' && <OverviewPage context={context} releases={releases} audit={audit} canRunScenarios={canRunScenarios} />}
-          {route.page === 'releases' && <ReleasesPage releases={releases} filter={route.status} />}
+          {route.page === 'overview' && <OverviewPage context={context} stats={stats} releases={releases} audit={audit} inboxCount={inboxCount} canRunScenarios={canRunScenarios} />}
+          {route.page === 'releases' && <ReleasesPage context={context} filter={route.status} team={route.team} workload={route.workload} version={version} onUnauthorized={expireSession} />}
+          {route.page === 'inbox' && <InboxPage context={context} version={version} onChange={() => void refresh(context)} onUnauthorized={expireSession} />}
+          {route.page === 'compare' && <ComparePage context={context} a={route.a} b={route.b} onUnauthorized={expireSession} />}
           {route.page === 'release' && <ReleaseDetailPage context={context} id={route.id} version={version} onUnauthorized={expireSession} />}
-          {route.page === 'audit' && <AuditLogPage audit={audit} />}
+          {route.page === 'services' && <ServicesPage context={context} onUnauthorized={expireSession} />}
+          {route.page === 'monitoring' && <MonitoringPage context={context} view={route.view} onUnauthorized={expireSession} />}
+          {route.page === 'service' && <ServiceMonitoringPage key={route.id} context={context} id={route.id} onUnauthorized={expireSession} />}
+          {route.page === 'teams' && <TeamsPage context={context} onUnauthorized={expireSession} />}
+          {route.page === 'team' && <TeamDetailPage context={context} id={route.id} onUnauthorized={expireSession} />}
+          {route.page === 'compliance' && <CompliancePage context={context} onUnauthorized={expireSession} />}
+          {route.page === 'audit' && <AuditLogPage context={context} version={version} onUnauthorized={expireSession} />}
           {route.page === 'runtime' && (
             <>
-              <PageHeader title="Services" description="Check that the API, the release-advisor AI agent and the MCP server are running, then send the agent a live request." />
-              <RuntimeWorkloadsPanel />
+              <PageHeader title="Runtime lab" description="Check that the API, the release-advisor AI agent and the MCP server are running, then send the agent a live request." />
+              <RuntimeWorkloadsPanel context={context} />
+              <LiveAgentPanel context={context} />
             </>
           )}
           {route.page === 'members' && <MembersPage context={context} />}
           {route.page === 'organizations' && (canManageOrganizations(context.role) ? <OrganizationsPage context={context} /> : <PageHeader title="Organizations" description="Only super admins can create and view organizations." />)}
           {route.page === 'settings' && <SettingsPage context={context} />}
+          {route.page === 'system' && (canManageOrganizations(context.role) ? <SystemPage context={context} onUnauthorized={expireSession} /> : <PageHeader title="System" description="Only super admins can see platform operations." />)}
         </main>
       </div>
+      {touring && <Tour steps={tourFor(context)} onClose={endTour} />}
+      {tourPrompt && !touring && (
+        <TourPrompt
+          name={context.displayName ?? context.actor}
+          onStart={startTour}
+          onDismiss={() => { markTourSeen(context, 'dismissed'); setTourPrompt(false) }}
+        />
+      )}
       <Toasts toasts={toasts} dismiss={(id) => setToasts((current) => current.filter((item) => item.id !== id))} />
     </div>
   )

@@ -37,6 +37,9 @@ spec:
           env:
             - name: VERIDEPLOY_MCP_HOST
               value: 0.0.0.0
+            # Live tools read through token exchange with the control plane (ADR 0030).
+            - name: VERIDEPLOY_CONTROL_PLANE_URL
+              value: http://verideploy-api:8000
           ports:
             - name: http
               containerPort: 8002

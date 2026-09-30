@@ -3,7 +3,7 @@ import hashlib
 import hmac
 import json
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 
@@ -16,6 +16,10 @@ class IdentityClaims:
     subject: str
     tenant_id: str
     role: str
+    # Space-separated OAuth scopes; empty for ordinary API session tokens.
+    scope: str = ""
+    # Every verified claim, for callers that need more than identity (for example `act`).
+    claims: dict[str, Any] = field(default_factory=dict, compare=False)
 
 
 def encode_segment(value: dict[str, Any]) -> str:
@@ -33,6 +37,7 @@ def sign_hs256_token(
     audience: str,
     expires_in: int = 3600,
     now: int | None = None,
+    extra_claims: dict[str, Any] | None = None,
 ) -> tuple[str, int]:
     """Mint a token for the local adapter, returning the token and its expiry."""
     issued_at = int(time.time()) if now is None else now
@@ -40,6 +45,7 @@ def sign_hs256_token(
     header = encode_segment({"alg": "HS256", "typ": "JWT"})
     payload = encode_segment(
         {
+            **(extra_claims or {}),
             "iss": issuer,
             "aud": audience,
             "sub": subject,
@@ -105,4 +111,9 @@ def verify_hs256_token(
     role = payload.get("role")
     if not all(isinstance(value, str) and value for value in (subject, tenant_id, role)):
         raise InvalidToken("Token identity claims are incomplete")
-    return IdentityClaims(subject=subject, tenant_id=tenant_id, role=role)
+    scope = payload.get("scope", "")
+    if not isinstance(scope, str):
+        raise InvalidToken("Token scope must be a string")
+    return IdentityClaims(
+        subject=subject, tenant_id=tenant_id, role=role, scope=scope, claims=payload
+    )

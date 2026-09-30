@@ -1,4 +1,4 @@
-import type { MemberRole, PortalRole } from './types'
+import type { MemberRole, PortalRole, Team, TeamRole } from './types'
 
 // Plain-language names shown in the UI; the API keeps its original role identifiers.
 export const ROLE_LABELS: Record<PortalRole, string> = {
@@ -11,7 +11,7 @@ export const ROLE_LABELS: Record<PortalRole, string> = {
 }
 
 export const MEMBER_ROLES: { role: MemberRole; summary: string }[] = [
-  { role: 'developer', summary: 'Can create releases, upload scan results and deploy.' },
+  { role: 'developer', summary: 'Can release and deploy the services of their own teams.' },
   { role: 'approver', summary: 'Can review releases and approve or roll back deployments.' },
   { role: 'viewer', summary: 'Can see everything but cannot change anything.' },
   { role: 'tenant_admin', summary: 'Full control of this organization, including members and settings.' },
@@ -21,3 +21,19 @@ export const canManageMembers = (role?: PortalRole) =>
   role === 'tenant_admin' || role === 'platform_admin'
 
 export const canManageOrganizations = (role?: PortalRole) => role === 'platform_admin'
+
+export const TEAM_ROLE_LABELS: Record<TeamRole, string> = {
+  maintainer: 'Maintainer',
+  member: 'Member',
+}
+
+export const TEAM_ROLES: { role: TeamRole; summary: string }[] = [
+  { role: 'member', summary: 'Can release and deploy this team’s services.' },
+  { role: 'maintainer', summary: 'Can also add and remove the team’s members.' },
+]
+
+export const canManageTeams = canManageMembers
+
+/** Admins manage every team; maintainers manage only their own. */
+export const canManageTeamMembers = (role: PortalRole | undefined, team: Pick<Team, 'my_team_role'>) =>
+  canManageMembers(role) || team.my_team_role === 'maintainer'

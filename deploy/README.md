@@ -69,3 +69,34 @@ because running every add-on continuously is unnecessary on an 18 GB laptop.
 
 Phase 4 canary, blue-green, analysis and rollback procedures are in
 `docs/operations/PROGRESSIVE-DELIVERY.md`.
+
+## High-availability profile (ADR 0029)
+
+`deploy/kustomize/overlays/ha` runs PostgreSQL, two API replicas that only serve requests,
+one worker (`python -m verideploy.worker`) for jobs, audit sealing and monitoring, and a
+PodDisruptionBudget. It uses the `verideploy-ha` namespace and NodePorts 30090–30092, so it can
+run beside the local overlay. Replace the development secret values in its
+`kustomization.yaml` before exposing it anywhere.
+
+```bash
+kubectl kustomize deploy/kustomize/overlays/ha      # render and review
+kubectl apply -k deploy/kustomize/overlays/ha
+```
+
+`deploy/helm/verideploy` packages the same API and worker for an external PostgreSQL:
+
+```bash
+helm install verideploy deploy/helm/verideploy \
+  --set secrets.values.database-url=postgresql+psycopg://user:pass@host/verideploy \
+  --set secrets.values.oidc-hs256-secret="$(openssl rand -hex 32)" \
+  --set secrets.values.bootstrap-admin-password='<strong password>'
+```
+
+Both profiles were rendered and linted; see `docs/operations/RELIABILITY.md` for operation
+and `docs/evidence/LOAD-TEST.md` for the load and recovery evidence.
+
+## Demo company
+
+`scripts/seed_demo_company.py` fills a development API with the fictional Brightpath Commerce:
+12 members in every role, 4 teams, 10 services with every release outcome, and 24 hours of
+telemetry; `--live` keeps it running. See `docs/operations/DEMO-COMPANY.md`.

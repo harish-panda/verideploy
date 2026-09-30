@@ -1,0 +1,12 @@
+# Two API replicas, a worker and PostgreSQL need more room than the single-replica profile.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: verideploy-local-budget
+spec:
+  hard:
+    requests.cpu: "1"
+    requests.memory: 2Gi
+    limits.cpu: "3"
+    limits.memory: 4Gi
+    pods: "16"

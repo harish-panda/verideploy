@@ -2,19 +2,45 @@ import type {
   ApiProblem,
   AgentHealth,
   AgentRunResult,
+  AuditChain,
   AuditEvent,
+  AuditStats,
+  ComplianceFramework,
+  ComplianceReport,
   BackgroundJob,
+  CatalogProject,
   Deployment,
+  DirectoryUser,
+  InboxItem,
   LoginResponse,
+  McpToken,
+  MonitorAlert,
+  MonitoringWindow,
+  MonitorTarget,
+  MonitorTargetUpdate,
   NewMember,
   NewOrganization,
+  Page,
   Organization,
+  OrganizationStatus,
+  PortalRole,
   PortalUser,
   ProgressiveRollout,
   Release,
   ReleaseDetail,
+  ReleaseListItem,
+  ReleaseStats,
+  RetentionPreview,
+  SystemStatus,
   TenantContext,
   RuntimeWorkloadStatus,
+  ServiceHealthEntry,
+  ServiceMonitoringDetail,
+  Team,
+  TeamDetail,
+  TeamMember,
+  TeamRole,
+  TenantControls,
 } from './types'
 
 const API_BASE = '/api/v1'
@@ -28,7 +54,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}, context?: TenantContext): Promise<T> {
+async function send(path: string, init: RequestInit = {}, context?: TenantContext): Promise<Response> {
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
   if (init.body) headers.set('Content-Type', 'application/json')
@@ -42,11 +68,34 @@ async function request<T>(path: string, init: RequestInit = {}, context?: Tenant
   if (!response.ok) {
     const problem = (await response.json().catch(() => ({}))) as ApiProblem
     const detail = problem.detail
-    const message = typeof detail === 'string' ? detail : detail?.message
+    // FastAPI validation errors arrive as a list of problems.
+    const message = typeof detail === 'string' ? detail : Array.isArray(detail) ? undefined : detail?.message
     throw new ApiError(message ?? `Request failed with status ${response.status}`, response.status)
   }
+  return response
+}
+
+async function request<T>(path: string, init: RequestInit = {}, context?: TenantContext): Promise<T> {
+  const response = await send(path, init, context)
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
+}
+
+/** A list endpoint's page plus the filtered total from its X-Total-Count header. */
+async function requestPage<T>(path: string, context: TenantContext): Promise<Page<T>> {
+  const response = await send(path, {}, context)
+  const items = (await response.json()) as T[]
+  const header = response.headers.get('X-Total-Count')
+  return { items, total: header === null ? items.length : Number(header) }
+}
+
+function queryString(params: Record<string, string | number | null | undefined>) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== null && value !== undefined && value !== '') query.set(key, String(value))
+  }
+  const text = query.toString()
+  return text ? `?${text}` : ''
 }
 
 function toContext(session: LoginResponse): TenantContext {
@@ -90,6 +139,88 @@ export const createUser = (context: TenantContext, member: NewMember) =>
     context,
   )
 
+export const updateUser = (context: TenantContext, userId: string, changes: { role?: PortalRole; is_active?: boolean }) =>
+  request<PortalUser>(`/users/${userId}`, { method: 'PATCH', body: JSON.stringify(changes) }, context)
+
+export const listDirectory = (context: TenantContext) => request<DirectoryUser[]>('/users/directory', {}, context)
+
+export const listTeams = (context: TenantContext) => request<Team[]>('/teams', {}, context)
+
+export const getTeam = (context: TenantContext, id: string) => request<TeamDetail>(`/teams/${id}`, {}, context)
+
+export const createTeam = (context: TenantContext, team: { name: string; slug: string; description: string | null }) =>
+  post<Team>(context, '/teams', team)
+
+export const addTeamMember = (context: TenantContext, teamId: string, userId: string, teamRole: TeamRole) =>
+  post<TeamMember[]>(context, `/teams/${teamId}/members`, { user_id: userId, team_role: teamRole })
+
+export const updateTeamMember = (context: TenantContext, teamId: string, userId: string, teamRole: TeamRole) =>
+  request<TeamMember[]>(`/teams/${teamId}/members/${userId}`, { method: 'PATCH', body: JSON.stringify({ team_role: teamRole }) }, context)
+
+export const removeTeamMember = (context: TenantContext, teamId: string, userId: string) =>
+  request<void>(`/teams/${teamId}/members/${userId}`, { method: 'DELETE' }, context)
+
+export const listCatalog = (context: TenantContext) => request<CatalogProject[]>('/projects', {}, context)
+
+export const setProjectOwner = (context: TenantContext, projectId: string, teamId: string | null) =>
+  request<CatalogProject>(`/projects/${projectId}`, { method: 'PATCH', body: JSON.stringify({ team_id: teamId }) }, context)
+
+export const getTenantControls = (context: TenantContext) => request<TenantControls>('/tenant-controls', {}, context)
+
+export const updateTenantControls = (context: TenantContext, changes: Partial<Pick<TenantControls, 'require_team_ownership'>>) =>
+  request<TenantControls>('/tenant-controls', { method: 'PATCH', body: JSON.stringify(changes) }, context)
+
+export const setOrganizationStatus = (context: TenantContext, organizationId: string, status: OrganizationStatus) =>
+  request<Organization>(`/organizations/${organizationId}`, { method: 'PATCH', body: JSON.stringify({ status }) }, context)
+
+export const listMonitoredServices = (context: TenantContext) =>
+  request<ServiceHealthEntry[]>('/monitoring/services', {}, context)
+
+export const getServiceMonitoring = (context: TenantContext, workloadId: string, window: MonitoringWindow) =>
+  request<ServiceMonitoringDetail>(`/workloads/${workloadId}/monitoring?window=${window}`, {}, context)
+
+export const listMonitorAlerts = (context: TenantContext, state: 'active' | 'resolved' | null = null) =>
+  request<MonitorAlert[]>(`/monitoring/alerts${state ? `?state=${state}` : ''}`, {}, context)
+
+export const acknowledgeAlert = (context: TenantContext, alertId: string) =>
+  post<MonitorAlert>(context, `/monitoring/alerts/${alertId}/acknowledge`)
+
+export const configureMonitoring = (context: TenantContext, workloadId: string, target: MonitorTargetUpdate) =>
+  request<MonitorTarget>(`/workloads/${workloadId}/monitor`, { method: 'PUT', body: JSON.stringify(target) }, context)
+
+export const monitorRuntimeLab = (context: TenantContext) =>
+  post<ServiceHealthEntry[]>(context, '/monitoring/runtime-lab')
+
+type DemoMinute = { at: string; request_count: number; error_count: number; latency_samples_ms: number[]; probe_count: number; probe_failures: number; probe_latency_ms: number; cpu_percent: number; memory_mb: number }
+
+const jitter = (base: number, spread: number) => base + (Math.random() - 0.5) * 2 * spread
+
+function demoMinute(at: Date, degraded: boolean): DemoMinute {
+  const requests = Math.round(degraded ? jitter(320, 30) : jitter(210, 30))
+  return {
+    at: at.toISOString(),
+    request_count: requests,
+    error_count: degraded ? Math.round(requests * 0.09) : Math.random() < 0.3 ? 1 : 0,
+    latency_samples_ms: Array.from({ length: 40 }, () => Math.max(5, degraded ? jitter(1500, 700) : jitter(85, 45))),
+    probe_count: 2,
+    probe_failures: degraded ? 1 : 0,
+    probe_latency_ms: Math.max(2, degraded ? jitter(650, 200) : jitter(14, 6)),
+    cpu_percent: Math.max(1, degraded ? jitter(78, 8) : jitter(16, 5)),
+    memory_mb: degraded ? jitter(248, 10) : jitter(162, 6),
+  }
+}
+
+/**
+ * Demo releases have no running process, so the demo pushes labelled load-generator telemetry:
+ * twenty healthy minutes before the deploy, then the current minute, degraded when the demo
+ * shows a failing release. Real services are collected by the built-in collector instead.
+ */
+export const pushDemoTelemetry = (context: TenantContext, workloadId: string, degraded: boolean) => {
+  const now = Date.now()
+  const history = Array.from({ length: 20 }, (_, index) => demoMinute(new Date(now - (20 - index) * 60_000), false))
+  return post(context, `/workloads/${workloadId}/metrics`, { source: 'demo-load-generator', points: [...history, demoMinute(new Date(now), degraded)] })
+}
+
 export const listOrganizations = (context: TenantContext) =>
   request<Organization[]>('/organizations', {}, context)
 
@@ -116,13 +247,79 @@ export const changePassword = (context: TenantContext, currentPassword: string, 
     context,
   )
 
-export const listReleases = (context: TenantContext) => request<Release[]>('/releases', {}, context)
+export type ReleaseQuery = {
+  state?: 'approved' | 'warning' | 'blocked' | 'pending' | null
+  team_id?: string | null
+  workload_id?: string | null
+  q?: string | null
+  sort?: 'newest' | 'oldest' | 'status' | 'author'
+  limit?: number
+  offset?: number
+}
+
+export const listReleases = (context: TenantContext, query: ReleaseQuery = {}) =>
+  requestPage<ReleaseListItem>(`/releases${queryString(query)}`, context)
+
+export const getReleaseStats = (context: TenantContext, query: Pick<ReleaseQuery, 'team_id' | 'workload_id' | 'q'> = {}) =>
+  request<ReleaseStats>(`/releases/stats${queryString(query)}`, {}, context)
 
 export const getRelease = (context: TenantContext, id: string) =>
   request<ReleaseDetail>(`/releases/${id}`, {}, context)
 
-export const listAudit = (context: TenantContext) =>
-  request<AuditEvent[]>('/audit-events', {}, context)
+export type AuditQuery = {
+  outcome?: 'success' | 'failure' | null
+  q?: string | null
+  action?: string | null
+  order?: 'newest' | 'oldest'
+  limit?: number
+  offset?: number
+}
+
+export const listAudit = (context: TenantContext, query: AuditQuery = {}) =>
+  requestPage<AuditEvent>(`/audit-events${queryString(query)}`, context)
+
+export const getAuditStats = (context: TenantContext, query: Pick<AuditQuery, 'q' | 'action'> = {}) =>
+  request<AuditStats>(`/audit-events/stats${queryString(query)}`, {}, context)
+
+export const getInbox = (context: TenantContext) => request<InboxItem[]>('/inbox', {}, context)
+
+export const getSystemStatus = (context: TenantContext) => request<SystemStatus>('/system/status', {}, context)
+
+export const verifyAuditChain = (context: TenantContext) => request<AuditChain>('/audit-events/verify', {}, context)
+
+/** Downloads an authenticated file: links cannot carry the bearer token, so fetch it first. */
+export async function downloadFile(context: TenantContext, path: string, fallbackName: string) {
+  const response = await send(path, {}, context)
+  const disposition = response.headers.get('Content-Disposition') ?? ''
+  const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return name
+}
+
+export const exportAudit = (context: TenantContext, format: 'json' | 'csv', filters: Pick<AuditQuery, 'q' | 'action' | 'outcome'> = {}) =>
+  downloadFile(context, `/audit-events/export${queryString({ format, ...filters })}`, `verideploy-audit.${format}`)
+
+export const downloadEvidenceBundle = (context: TenantContext, releaseId: string) =>
+  downloadFile(context, `/releases/${releaseId}/evidence-bundle`, `evidence-bundle-${releaseId}.json`)
+
+export const setLegalHold = (context: TenantContext, releaseId: string, hold: boolean, reason: string | null) =>
+  request<ReleaseDetail>(`/releases/${releaseId}/legal-hold`, { method: 'PUT', body: JSON.stringify({ hold, reason }) }, context)
+
+export const getRetentionPreview = (context: TenantContext) => request<RetentionPreview>('/retention-preview', {}, context)
+
+export const applyRetention = (context: TenantContext) =>
+  post<{ evidence_pruned: number; evidence_held: number; evidence_cutoff: string }>(context, '/retention/apply')
+
+export const getComplianceReport = (context: TenantContext, framework: ComplianceFramework, teamId: string | null) =>
+  request<ComplianceReport>(`/compliance/report${queryString({ framework, team_id: teamId })}`, {}, context)
+
+export const approveRollout = (context: TenantContext, rolloutId: string, reason: string) =>
+  post<ProgressiveRollout>(context, `/rollouts/${rolloutId}/approve`, { reason })
 
 async function publicRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
@@ -152,9 +349,33 @@ export async function getRuntimeWorkloadStatus(): Promise<RuntimeWorkloadStatus>
   }
 }
 
-export const runRuntimeAgentDemo = () =>
-  publicRequest<AgentRunResult>('/agent/api/v1/agent/runs', {
+export const getMcpToken = (context: TenantContext) => post<McpToken>(context, '/auth/mcp-token')
+
+/**
+ * Ask the agent about live data. The portal sends a short-lived MCP-audience token, never the
+ * session token: the MCP server exchanges it for its own read-only token (ADR 0030).
+ */
+export async function askAgentLive(context: TenantContext, subject: { release_id: string } | { needs_attention: true }, question: string) {
+  const token = await getMcpToken(context)
+  const response = await fetch('/agent/api/v1/agent/runs', {
     method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${token.access_token}` },
+    body: JSON.stringify({ question, ...subject }),
+  })
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => ({}))) as { detail?: string }
+    throw new ApiError(typeof problem.detail === 'string' ? problem.detail : `The agent answered with status ${response.status}.`, response.status)
+  }
+  return { result: (await response.json()) as AgentRunResult, token }
+}
+
+export const runRuntimeAgentDemo = async (context?: TenantContext) => {
+  // An MCP server that requires sign-in (VERIDEPLOY_MCP_AUTH=required) needs a token even for
+  // the snapshot tools, so a signed-in portal always sends one.
+  const token = context ? (await getMcpToken(context)).access_token : null
+  return publicRequest<AgentRunResult>('/agent/api/v1/agent/runs', {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     body: JSON.stringify({
       question: 'Should this approved and healthy release be accepted?',
       snapshot: {
@@ -166,6 +387,7 @@ export const runRuntimeAgentDemo = () =>
       },
     }),
   })
+}
 
 export const createDeployment = (context: TenantContext, releaseId: string) =>
   post<Deployment>(context, `/releases/${releaseId}/deployments`, {
@@ -234,8 +456,12 @@ export async function runScenario(
   scenario: 'safe' | 'blocked' | 'unhealthy' | 'agent' | 'mcp',
 ): Promise<ReleaseDetail> {
   const suffix = `${scenario}-${Date.now().toString(36)}`
+  // Demo projects belong to one of the caller's own teams, so they respect enforced ownership.
+  const teams = await listTeams(context).catch(() => [] as Team[])
+  const ownTeam = teams.find((team) => team.my_team_role !== null)
   const project = await post<{ id: string }>(context, '/projects', {
     slug: suffix,
+    team_id: ownTeam?.id ?? null,
     name: scenario === 'agent'
       ? 'Incident Response Agent'
       : scenario === 'mcp'
@@ -381,6 +607,7 @@ export async function runScenario(
     await verifyDeployment(context, deployment)
     const rollout = await createProgressiveRollout(context, deployment.id)
     await analyzeProgressiveRollout(context, rollout.id, scenario === 'unhealthy')
+    await pushDemoTelemetry(context, workload.id, scenario === 'unhealthy')
   }
   return getRelease(context, release.id)
 }

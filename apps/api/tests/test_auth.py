@@ -287,7 +287,14 @@ def test_non_development_startup_refuses_the_default_signing_secret():
 
     with pytest.raises(RuntimeError, match="HS256_SECRET"):
         Settings(environment="production").assert_safe_for_environment()
-    Settings(environment="production", oidc_hs256_secret="rotated").assert_safe_for_environment()
+    # The MCP client secret used for token exchange must be rotated too (ADR 0030).
+    with pytest.raises(RuntimeError, match="MCP_CLIENT_SECRET"):
+        Settings(
+            environment="production", oidc_hs256_secret="rotated"
+        ).assert_safe_for_environment()
+    Settings(
+        environment="production", oidc_hs256_secret="rotated", mcp_client_secret="rotated-mcp"
+    ).assert_safe_for_environment()
     Settings(environment="development").assert_safe_for_environment()
 
 

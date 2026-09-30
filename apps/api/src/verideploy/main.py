@@ -1,5 +1,6 @@
+import asyncio
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Response
 from sqlalchemy import text
@@ -8,9 +9,22 @@ from verideploy.api.routes import router
 from verideploy.config import get_settings
 from verideploy.database import SessionLocal, engine
 from verideploy.domain.service import ensure_bootstrap_admin
+from verideploy.maintenance import run_cycle
 from verideploy.migrations import upgrade_database
+from verideploy.observability.http_metrics import HttpMetrics, MetricsMiddleware
 
 logger = logging.getLogger("verideploy")
+http_metrics = HttpMetrics("verideploy-api")
+
+
+async def background_loop(interval: int, collect: bool) -> None:
+    """Run the maintenance cycle off the event loop, so slow work never blocks requests."""
+    while True:
+        try:
+            await asyncio.to_thread(run_cycle, "api", collect=collect)
+        except Exception:
+            logger.exception("Maintenance cycle failed")
+        await asyncio.sleep(interval)
 
 
 @asynccontextmanager
@@ -25,7 +39,16 @@ async def lifespan(_: FastAPI):
                 settings.bootstrap_admin_email,
                 settings.bootstrap_org_slug,
             )
+    collector = None
+    if settings.background_enabled:
+        collector = asyncio.create_task(
+            background_loop(settings.monitoring_interval_seconds, settings.monitoring_enabled)
+        )
     yield
+    if collector is not None:
+        collector.cancel()
+        with suppress(asyncio.CancelledError):
+            await collector
 
 
 app = FastAPI(
@@ -35,6 +58,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(router)
+app.add_middleware(MetricsMiddleware, metrics=http_metrics)
 
 
 @app.get("/health/live", tags=["health"])
@@ -47,6 +71,30 @@ def ready() -> dict[str, str]:
     with engine.connect() as connection:
         connection.exec_driver_sql("SELECT 1")
     return {"status": "ready"}
+
+
+def operations_metrics() -> str:
+    """Queue and sealing gauges, so an alert can fire on a stuck worker (ADR 0029)."""
+    with engine.connect() as connection:
+        rows = connection.execute(
+            text("SELECT status, COUNT(*) FROM background_jobs GROUP BY status")
+        ).all()
+        unsealed = (
+            connection.scalar(text("SELECT COUNT(*) FROM audit_events WHERE sequence IS NULL")) or 0
+        )
+    counts = dict(rows)
+    lines = [
+        "# HELP verideploy_jobs Evaluation jobs by status.",
+        "# TYPE verideploy_jobs gauge",
+        *(
+            f'verideploy_jobs{{status="{status}"}} {counts.get(status, 0)}'
+            for status in ("queued", "running", "succeeded", "failed")
+        ),
+        "# HELP verideploy_audit_unsealed_events Audit events not yet sealed into the chain.",
+        "# TYPE verideploy_audit_unsealed_events gauge",
+        f"verideploy_audit_unsealed_events {unsealed}",
+    ]
+    return "\n".join(lines) + "\n"
 
 
 @app.get("/metrics")
@@ -116,7 +164,7 @@ def metrics() -> Response:
             "# HELP verideploy_mcp_servers_total Registered MCP-server workload profiles.",
             "# TYPE verideploy_mcp_servers_total gauge",
             f"verideploy_mcp_servers_total {mcp_servers}",
-            "",
         ]
     )
+    body += "\n" + operations_metrics() + http_metrics.render()
     return Response(content=body, media_type="text/plain; version=0.0.4")

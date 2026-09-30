@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PortalUser, TenantContext } from '../types'
@@ -19,6 +19,7 @@ function member(email: string, role: PortalUser['role']): PortalUser {
     email,
     display_name: email.split('@')[0],
     role,
+    is_active: true,
     created_by: 'owner@alpha.test',
     created_at: '2026-09-26T10:00:00Z',
     last_login_at: null,
@@ -102,5 +103,46 @@ describe('TeamPanel', () => {
     render(<TeamPanel context={context} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('Role cannot perform this operation')
     expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
+  })
+
+  it('deactivates a member only after confirming the consequences', async () => {
+    const patches: unknown[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (init?.method === 'PATCH') {
+        patches.push(JSON.parse(String(init.body)))
+        return json({ ...member('dev@alpha.test', 'developer'), is_active: false })
+      }
+      return json([member('owner@alpha.test', 'tenant_admin'), member('dev@alpha.test', 'developer'), member('root@alpha.test', 'platform_admin')])
+    })
+    render(<TeamPanel context={context} />)
+    expect(await screen.findByText('owner (you)')).toBeVisible()
+    // Your own row and super admins have no actions.
+    expect(screen.queryByRole('button', { name: 'Deactivate owner' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Deactivate root' })).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Deactivate dev' }))
+    const dialog = screen.getByRole('dialog', { name: 'Deactivate dev?' })
+    expect(within(dialog).getByRole('list', { name: 'What will happen' })).toHaveTextContent('signed out everywhere right away')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Deactivate member' }))
+
+    expect(patches).toEqual([{ is_active: false }])
+    expect(await screen.findByRole('status')).toHaveTextContent('dev has been deactivated and signed out.')
+    const row = screen.getByText('dev').closest('tr')!
+    expect(within(row).getByText('Deactivated')).toBeVisible()
+    expect(within(row).getByRole('button', { name: 'Reactivate dev' })).toBeVisible()
+  })
+
+  it('changes a member role', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) =>
+      init?.method === 'PATCH'
+        ? json(member('dev@alpha.test', 'approver'))
+        : json([member('owner@alpha.test', 'tenant_admin'), member('dev@alpha.test', 'developer')]),
+    )
+    render(<TeamPanel context={context} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Change role of dev' }))
+    expect(screen.getByRole('button', { name: 'Save role' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('radio', { name: /^Approver/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save role' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('dev is now Approver.')
   })
 })

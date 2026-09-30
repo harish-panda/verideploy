@@ -8,7 +8,7 @@ The primary personal outcome is that Harish can explain, modify, operate and def
 
 ## Current Stage
 
-**Phase 0 through Phase 6 and the explicitly requested runnable agent/MCP extension are complete. Final feature freeze is active again.** Keep new work inside defect fixes, claim corrections, report-template fitting, proof retention, rehearsal and student learning sign-offs.
+**Phase 0 through Phase 6 and the explicitly requested runnable agent/MCP extension are complete. On 2026-09-27 Harish lifted the feature freeze for a six-phase post-freeze enterprise roadmap (see `docs/STATUS.md`); phase A, teams and service ownership (ADR 0025), release-aware service monitoring (ADR 0026) phase B, server-side lists, the inbox and release comparison (ADR 0027), phase C, audit integrity, retention and compliance (ADR 0028), phase E, the worker, HA deployment and load evidence (ADR 0029), and phase F, MCP authorization and agent safety (ADR 0030), are complete; the post-freeze roadmap is finished.** Work outside that roadmap still needs an explicit request; otherwise keep to defect fixes, claim corrections, report-template fitting, proof retention, rehearsal and student learning sign-offs.
 
 ## Read Before Working
 

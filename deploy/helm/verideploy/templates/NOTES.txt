@@ -1,0 +1,8 @@
+VeriDeploy {{ .Chart.AppVersion }} is installed as {{ include "verideploy.name" . }}.
+
+API:     {{ .Values.api.replicas }} replica(s), service {{ include "verideploy.name" . }}-api:{{ .Values.api.service.port }}
+Worker:  {{ .Values.worker.replicas }} replica(s) running jobs, audit sealing and monitoring
+
+  kubectl port-forward svc/{{ include "verideploy.name" . }}-api 8000:{{ .Values.api.service.port }}
+
+Super admins can check queue depth, sealing lag and live processes at GET /api/v1/system/status.

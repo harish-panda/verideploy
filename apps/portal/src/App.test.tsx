@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
@@ -116,15 +116,40 @@ describe('App', () => {
     expect(localStorage.getItem('verideploy.tenant-context')).toBeNull()
   })
 
+  it('offers the tour once and starts it from the help button', async () => {
+    localStorage.setItem('verideploy.tenant-context', JSON.stringify(storedSession('developer')))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json([]))
+    const { unmount } = render(<App />)
+    const prompt = await screen.findByRole('region', { name: 'Product tour' })
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Not now' }))
+    expect(screen.queryByRole('region', { name: 'Product tour' })).toBeNull()
+    unmount()
+
+    // A dismissed prompt stays dismissed, but the help button always starts the tour.
+    render(<App />)
+    await screen.findByRole('heading', { name: /Welcome back/ })
+    expect(screen.queryByRole('region', { name: 'Product tour' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Take the tour' }))
+    const dialog = screen.getByRole('dialog', { name: 'Welcome to VeriDeploy' })
+    expect(dialog).toHaveTextContent('signed in as a Developer')
+    expect(dialog).toHaveTextContent("Change other teams' services")
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Take the tour' })).toHaveFocus()
+  })
+
   it('routes between pages and signs out from the account menu', async () => {
     localStorage.setItem('verideploy.tenant-context', JSON.stringify(storedSession('tenant_admin')))
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input)
-      if (url.endsWith('/releases')) return json([release])
+      const url = new URL(String(input), 'http://portal.test')
+      if (url.pathname.endsWith('/releases/stats')) return json({ all: 1, approved: 1, warning: 0, blocked: 0, pending: 0 })
+      // The list honours the status filter the way the API does.
+      if (url.pathname.endsWith('/releases')) return json(url.searchParams.get('state') ? [] : [release])
       return json([])
     })
     render(<App />)
-    expect(await screen.findByRole('link', { name: /sha256:bbbbbbbbbbbb/ })).toBeVisible()
+    expect(await screen.findByRole('link', { name: /Checkout API/ })).toBeVisible()
+    expect(screen.getByRole('link', { name: /Releases/ })).toHaveTextContent('1')
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
 
     window.location.hash = '#/releases?status=blocked'
@@ -226,6 +251,12 @@ const release = {
   evidence_revision: 5,
   created_by: 'harish@alpha.test',
   created_at: '2026-09-26T10:00:00',
+  workload_name: 'Checkout API',
+  workload_type: 'application',
+  project_id: 'project-1',
+  project_name: 'Checkout',
+  team_id: 'team-pay',
+  team_name: 'Payments',
 }
 
 function storedSession(role: string) {

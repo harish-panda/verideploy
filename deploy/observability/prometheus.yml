@@ -1,0 +1,21 @@
+# Optional observability profile (ADR 0026): `docker compose --profile observability up`.
+# Scrapes the same /metrics endpoints the built-in VeriDeploy collector reads.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: verideploy-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:8000"]
+  # The agent and MCP server run only with the "workloads" profile; Prometheus marks them
+  # down when they are not started, which is expected.
+  - job_name: verideploy-agent
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["agent:8001"]
+  - job_name: verideploy-mcp
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["mcp-server:8002"]

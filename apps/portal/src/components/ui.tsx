@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Copy, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Copy, LoaderCircle, X, XCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { formatDateTime, relativeTime } from '../format'
@@ -199,5 +199,40 @@ export function RadioCards<T extends string>({ name, legend, options, value, onC
         </label>
       ))}
     </fieldset>
+  )
+}
+
+/**
+ * Confirmation for actions with consequences. It states what will happen, keeps the dialog open
+ * while the request runs and shows the server's reason if the action fails.
+ */
+export function ConfirmDialog({ title, description, consequences, confirmLabel, tone = 'danger', onConfirm, onClose }: { title: string; description?: ReactNode; consequences: ReactNode[]; confirmLabel: string; tone?: 'danger' | 'primary'; onConfirm: () => Promise<void>; onClose: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  async function confirm() {
+    setBusy(true)
+    setError(null)
+    try {
+      await onConfirm()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'The action could not complete.')
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal
+      title={title}
+      description={description}
+      onClose={onClose}
+      footer={<>
+        <button type="button" className="button button--secondary" onClick={onClose}>Cancel</button>
+        <button type="button" className={`button ${tone === 'danger' ? 'button--danger' : 'button--primary'}`} disabled={busy} onClick={() => void confirm()}>{busy ? <LoaderCircle className="spin" /> : null}{confirmLabel}</button>
+      </>}
+    >
+      {error && <p className="inline-alert inline-alert--danger" role="alert"><XCircle aria-hidden="true" />{error}</p>}
+      <ul className="consequence-list" aria-label="What will happen">
+        {consequences.map((item, index) => <li key={index}>{item}</li>)}
+      </ul>
+    </Modal>
   )
 }

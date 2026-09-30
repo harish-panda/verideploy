@@ -2,7 +2,7 @@ import { Bot, CheckCircle2, CloudCog, LoaderCircle, Play, ServerCog, Terminal, X
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ApiError, getRuntimeWorkloadStatus, runRuntimeAgentDemo } from '../api'
-import type { AgentRunResult, RuntimeWorkloadStatus } from '../types'
+import type { AgentRunResult, RuntimeWorkloadStatus, TenantContext } from '../types'
 import { CopyButton } from './ui'
 
 // Commands run from the repository root; they match docs/operations/THREE-WORKLOAD-DEMO.md.
@@ -22,7 +22,7 @@ const EMPTY_STATUS: RuntimeWorkloadStatus = {
   mcpTools: [],
 }
 
-export function RuntimeWorkloadsPanel() {
+export function RuntimeWorkloadsPanel({ context }: { context?: TenantContext } = {}) {
   const [status, setStatus] = useState<RuntimeWorkloadStatus>(EMPTY_STATUS)
   const [checked, setChecked] = useState(false)
   const [checkedAt, setCheckedAt] = useState<Date | null>(null)
@@ -59,7 +59,7 @@ export function RuntimeWorkloadsPanel() {
       if (nextStatus.agent !== 'ready' || nextStatus.mcpServer !== 'ready') {
         throw new ApiError('The agent and MCP server both need to be running. Use the start commands below.', 503)
       }
-      setResult(await runRuntimeAgentDemo())
+      setResult(await runRuntimeAgentDemo(context))
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'The runtime demonstration failed.')
     } finally {

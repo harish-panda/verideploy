@@ -133,9 +133,19 @@ npm run dev
 Open `http://localhost:5173`. The Vite development proxy connects to the API at
 `127.0.0.1:8000`. Sign in with the default super admin above, create an organization under
 **Organizations**, then sign in as that organization's admin; admins add teammates under
-**Members**. The portal has routed pages for Overview, Releases, each release,
-the Audit log, the Runtime lab and Settings; demonstration scenarios are in the top-bar
-**Run scenario** menu. The session token is kept in this browser and expires after one hour. To run the containerized PostgreSQL, API and production-built portal together, use `docker compose up --build` and open `http://127.0.0.1:3000`.
+**Members**, create **Teams** and assign each project an owning team under **Services**
+(ADR 0025). Developers can only release and deploy their own team's services. The portal has
+routed pages for Overview, Inbox, Releases, each release, release comparison, Services,
+Monitoring, Teams, each team, Compliance, System (super admins), the Runtime lab (live agent
+questions over authorized MCP; ADR 0030), the Audit log (with integrity verification and
+export; `python -m verideploy.security.audit_chain verify <export.json>` checks an export
+offline),
+the Runtime lab, Members, Organizations and Settings; demonstration scenarios are in the
+top-bar **Run demo** menu and land in the signed-in developer's first team. **Monitoring**
+shows how every released service performs against its objectives and recommends rolling
+back a release that broke them (ADR 0026); admins can select **Monitor the runtime lab** to
+watch the real API, agent and MCP processes. For Grafana as well, run
+`docker compose --profile observability up` and open `http://127.0.0.1:3001`. The session token is kept in this browser and expires after one hour. To run the containerized PostgreSQL, API and production-built portal together, use `docker compose up --build` and open `http://127.0.0.1:3000`.
 
 To use the API running in kind instead, start the portal with:
 

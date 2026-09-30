@@ -29,6 +29,8 @@ class Tenant(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     slug: Mapped[str] = mapped_column(String(63), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(120))
+    # "active" or "suspended"; a suspended organization cannot sign in or call the API.
+    status: Mapped[str] = mapped_column(String(20), default="active")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -41,6 +43,8 @@ class TenantControls(Base):
     max_releases_per_workload: Mapped[int] = mapped_column(Integer, default=100)
     evidence_retention_days: Mapped[int] = mapped_column(Integer, default=90)
     audit_retention_days: Mapped[int] = mapped_column(Integer, default=365)
+    # When set, developers can only use projects owned by one of their teams (ADR 0025).
+    require_team_ownership: Mapped[bool] = mapped_column(Boolean, default=False)
     updated_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -57,9 +61,38 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(200))
     role: Mapped[str] = mapped_column(String(30))
+    # Deactivated members keep their audit history and team links but cannot sign in.
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Team(Base):
+    """A group of members that owns projects inside one organization (ADR 0025)."""
+
+    __tablename__ = "teams"
+    __table_args__ = (UniqueConstraint("tenant_id", "slug"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    slug: Mapped[str] = mapped_column(String(63))
+    name: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class TeamMember(Base):
+    __tablename__ = "team_members"
+    __table_args__ = (UniqueConstraint("tenant_id", "team_id", "user_id"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    team_id: Mapped[str] = mapped_column(ForeignKey("teams.id"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    # "maintainer" can manage the team's members; "member" can change the team's services.
+    team_role: Mapped[str] = mapped_column(String(20))
+    added_by: Mapped[str] = mapped_column(String(120))
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class Project(Base):
@@ -67,6 +100,8 @@ class Project(Base):
     __table_args__ = (UniqueConstraint("tenant_id", "slug"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    # NULL means the project is shared by the organization rather than owned by one team.
+    team_id: Mapped[str | None] = mapped_column(ForeignKey("teams.id"), index=True, nullable=True)
     slug: Mapped[str] = mapped_column(String(63))
     name: Mapped[str] = mapped_column(String(120))
     repository_url: Mapped[str] = mapped_column(String(500))
@@ -100,6 +135,11 @@ class Release(Base):
     evidence_revision: Mapped[int] = mapped_column(Integer, default=0)
     created_by: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # A legal hold exempts the release's evidence from retention pruning (ADR 0028).
+    legal_hold: Mapped[bool] = mapped_column(Boolean, default=False)
+    legal_hold_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    legal_hold_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    legal_hold_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Evidence(Base):
@@ -119,6 +159,8 @@ class Evidence(Base):
     integrity_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Retention removed the raw report; the content hash and summary facts remain.
+    pruned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Decision(Base):
@@ -147,6 +189,7 @@ class RuleResult(Base):
 
 class AuditEvent(Base):
     __tablename__ = "audit_events"
+    __table_args__ = (UniqueConstraint("tenant_id", "sequence"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
     actor_id: Mapped[str] = mapped_column(String(120))
@@ -156,6 +199,22 @@ class AuditEvent(Base):
     outcome: Mapped[str] = mapped_column(String(20))
     details: Mapped[dict] = mapped_column(JSON, default=dict)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Set when the event is sealed into the organization's hash chain (ADR 0028); an unsealed
+    # event has all three empty.
+    sequence: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    previous_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    event_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class AuditChainHead(Base):
+    """The last sealed event of one organization's audit chain."""
+
+    __tablename__ = "audit_chain_heads"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), unique=True, index=True)
+    sequence: Mapped[int] = mapped_column(Integer, default=0)
+    event_hash: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class IdempotencyRecord(Base):
@@ -174,7 +233,11 @@ class IdempotencyRecord(Base):
 
 class BackgroundJob(Base):
     __tablename__ = "background_jobs"
-    __table_args__ = (Index("ix_background_job_tenant_created", "tenant_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_background_job_tenant_created", "tenant_id", "created_at"),
+        # The worker polls for the oldest queued jobs across every organization.
+        Index("ix_background_job_status_created", "status", "created_at"),
+    )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
     actor_id: Mapped[str] = mapped_column(String(120))
@@ -288,3 +351,99 @@ class RolloutEvent(Base):
     reason: Mapped[str] = mapped_column(String(500))
     details: Mapped[dict] = mapped_column(JSON, default=dict)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class MonitorTarget(Base):
+    """How one workload is monitored and what its service-level objectives are (ADR 0026)."""
+
+    __tablename__ = "monitor_targets"
+    __table_args__ = (UniqueConstraint("tenant_id", "workload_id"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    workload_id: Mapped[str] = mapped_column(ForeignKey("workloads.id"), index=True)
+    # Probed and scraped by the collector; both must pass the host allowlist.
+    health_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    metrics_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    slo_availability_percent: Mapped[float] = mapped_column(Float, default=99.5)
+    slo_p95_latency_ms: Mapped[int] = mapped_column(Integer, default=500)
+    slo_error_rate_percent: Mapped[float] = mapped_column(Float, default=1.0)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # "up", "down" or "unknown"; last_error is a short stable code, never response content.
+    last_status: Mapped[str] = mapped_column(String(20), default="unknown")
+    last_error: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # Cumulative counters from the previous scrape, used to turn totals into per-minute deltas.
+    scrape_state: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Only the process holding an unexpired lease collects this target, so replicas never
+    # double-count.
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_by: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class MetricPoint(Base):
+    """One minute of merged runtime telemetry for one workload."""
+
+    __tablename__ = "metric_points"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "workload_id", "bucket_start"),
+        Index("ix_metric_point_workload_bucket", "tenant_id", "workload_id", "bucket_start"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    workload_id: Mapped[str] = mapped_column(ForeignKey("workloads.id"), index=True)
+    bucket_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    request_count: Mapped[int] = mapped_column(Integer, default=0)
+    error_count: Mapped[int] = mapped_column(Integer, default=0)
+    # Non-cumulative counts per latency bucket, so minutes merge exactly into any window.
+    latency_buckets: Mapped[list] = mapped_column(JSON, default=list)
+    latency_sum_ms: Mapped[float] = mapped_column(Float, default=0.0)
+    probe_count: Mapped[int] = mapped_column(Integer, default=0)
+    probe_failures: Mapped[int] = mapped_column(Integer, default=0)
+    probe_latency_sum_ms: Mapped[float] = mapped_column(Float, default=0.0)
+    cpu_percent: Mapped[float | None] = mapped_column(Float, nullable=True)
+    memory_mb: Mapped[float | None] = mapped_column(Float, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class MonitorAlert(Base):
+    __tablename__ = "monitor_alerts"
+    __table_args__ = (
+        Index("ix_monitor_alert_tenant_state", "tenant_id", "state"),
+        Index("ix_monitor_alert_workload", "tenant_id", "workload_id", "kind"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    workload_id: Mapped[str] = mapped_column(ForeignKey("workloads.id"), index=True)
+    # "availability", "latency" or "error_rate".
+    kind: Mapped[str] = mapped_column(String(30))
+    severity: Mapped[str] = mapped_column(String(20))
+    # "open", "acknowledged" or "resolved".
+    state: Mapped[str] = mapped_column(String(20), default="open")
+    summary: Mapped[str] = mapped_column(String(500))
+    observed_value: Mapped[float] = mapped_column(Float)
+    threshold: Mapped[float] = mapped_column(Float)
+    # The release running when the breach began; set when a recent deploy is the likely cause.
+    release_id: Mapped[str | None] = mapped_column(ForeignKey("releases.id"), nullable=True)
+    rollback_recommended: Mapped[bool] = mapped_column(Boolean, default=False)
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    acknowledged_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ProcessHeartbeat(Base):
+    """A running API or worker process, refreshed every background cycle (ADR 0029).
+
+    Platform-level operational state with no tenant data, so it is not tenant-owned.
+    """
+
+    __tablename__ = "process_heartbeats"
+    id: Mapped[str] = mapped_column(String(200), primary_key=True)
+    role: Mapped[str] = mapped_column(String(20))
+    hostname: Mapped[str] = mapped_column(String(255))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    jobs_processed: Mapped[int] = mapped_column(Integer, default=0)
+    last_cycle_ms: Mapped[float] = mapped_column(Float, default=0.0)

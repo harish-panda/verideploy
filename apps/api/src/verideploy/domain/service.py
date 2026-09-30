@@ -2,15 +2,15 @@ import json
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import timedelta
 from hashlib import sha256
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from verideploy.api.dependencies import RequestIdentity
 from verideploy.config import get_settings
+from verideploy.database import bind_tenant
 from verideploy.domain.enums import (
     DeploymentHealthStatus,
     DeploymentState,
@@ -18,6 +18,7 @@ from verideploy.domain.enums import (
     ProgressiveRolloutState,
     ReleaseState,
     Role,
+    TenantStatus,
 )
 from verideploy.domain.lifecycle import transition
 from verideploy.domain.models import (
@@ -34,6 +35,8 @@ from verideploy.domain.models import (
     RolloutAnalysis,
     RolloutEvent,
     RuleResult,
+    Team,
+    TeamMember,
     Tenant,
     TenantControls,
     User,
@@ -47,6 +50,7 @@ from verideploy.schemas import (
     EvidenceCreate,
     LoginRequest,
     OrganizationCreate,
+    OrganizationUpdate,
     PasswordChange,
     ProgressiveRolloutCreate,
     ProjectCreate,
@@ -60,6 +64,7 @@ from verideploy.schemas import (
     TenantControlsUpdate,
     TenantCreate,
     UserCreate,
+    UserUpdate,
     VulnerabilityReportCreate,
     WorkloadCreate,
 )
@@ -192,6 +197,45 @@ def list_organizations(session: Session) -> list[Tenant]:
     return list(session.scalars(select(Tenant).order_by(Tenant.created_at)))
 
 
+def update_organization_status(
+    session: Session, identity: RequestIdentity, tenant_id: str, data: OrganizationUpdate
+) -> Tenant:
+    """Suspend or reactivate an organization. Its data is kept either way."""
+    tenant = session.get(Tenant, tenant_id)
+    if tenant is None:
+        raise not_found("Organization")
+    if tenant.id == identity.tenant_id:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            {
+                "code": "cannot_suspend_own_organization",
+                "message": "Super admins cannot suspend the organization they are signed in to.",
+            },
+        )
+    previous = tenant.status
+    if previous == data.status.value:
+        return tenant
+    tenant.status = data.status.value
+    action = (
+        "organization.suspended"
+        if data.status == TenantStatus.SUSPENDED
+        else "organization.reactivated"
+    )
+    details = {"slug": tenant.slug, "previous": previous}
+    # Record the change in the affected organization's own trail as well as the platform
+    # admin's, so its members can see who suspended it. RLS checks each insert at flush time,
+    # so the tenant context is switched around the first write.
+    affected = RequestIdentity(tenant_id=tenant.id, actor_id=identity.actor_id, role=identity.role)
+    bind_tenant_context(session, affected)
+    audit(session, affected, action, tenant, details)
+    session.flush()
+    bind_tenant_context(session, identity)
+    audit(session, identity, action, tenant, details)
+    session.commit()
+    session.refresh(tenant)
+    return tenant
+
+
 def ensure_bootstrap_admin(session: Session) -> bool:
     """Seed the platform organization and its admin once; return whether anything was created.
 
@@ -285,6 +329,16 @@ def authenticate(session: Session, data: LoginRequest) -> dict:
         audit(session, identity, "auth.login_failed", user, outcome="failure")
         session.commit()
         raise invalid_credentials()
+    # These checks follow the password check, so they reveal nothing to someone guessing.
+    blocked = None
+    if tenant.status == TenantStatus.SUSPENDED.value:
+        blocked = ("organization_suspended", "This organization is suspended.")
+    elif not user.is_active:
+        blocked = ("account_deactivated", "This account has been deactivated by an admin.")
+    if blocked is not None:
+        audit(session, identity, "auth.login_denied", user, {"code": blocked[0]}, outcome="failure")
+        session.commit()
+        raise HTTPException(status.HTTP_403_FORBIDDEN, {"code": blocked[0], "message": blocked[1]})
 
     user.last_login_at = now()
     audit(session, identity, "auth.login", user, {"role": user.role})
@@ -345,13 +399,59 @@ def create_user(session: Session, identity: RequestIdentity, data: UserCreate) -
     return user
 
 
-def bind_tenant_context(session: Session, identity: RequestIdentity) -> None:
-    """Bind PostgreSQL RLS to this transaction before tenant-owned queries."""
-    if session.get_bind().dialect.name == "postgresql":
-        session.execute(
-            text("SELECT set_config('verideploy.tenant_id', :tenant_id, true)"),
-            {"tenant_id": identity.tenant_id},
+def update_user(
+    session: Session, identity: RequestIdentity, user_id: str, data: UserUpdate
+) -> User:
+    """Change a member's role or deactivate them; admins cannot lock themselves out."""
+    assert_tenant(session, identity)
+    user = session.scalar(
+        select(User).where(User.id == user_id, User.tenant_id == identity.tenant_id)
+    )
+    if user is None:
+        raise not_found("User")
+    changes = data.model_dump(exclude_none=True)
+    if not changes:
+        return user
+    if user.email == identity.actor_id:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            {
+                "code": "cannot_change_own_account",
+                "message": "Ask another admin to change your own role or access.",
+            },
         )
+    if user.role == Role.PLATFORM_ADMIN.value:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            {
+                "code": "platform_admin_protected",
+                "message": "Super admin accounts cannot be changed from member management.",
+            },
+        )
+    previous = {"role": user.role, "is_active": user.is_active}
+    if "role" in changes:
+        user.role = Role(changes["role"]).value
+    if "is_active" in changes:
+        user.is_active = changes["is_active"]
+    action = "user.updated"
+    if previous["is_active"] and not user.is_active:
+        action = "user.deactivated"
+    elif not previous["is_active"] and user.is_active:
+        action = "user.reactivated"
+    audit(
+        session,
+        identity,
+        action,
+        user,
+        {"email": user.email, "previous": previous, "role": user.role, "is_active": user.is_active},
+    )
+    session.commit()
+    session.refresh(user)
+    return user
+
+
+def bind_tenant_context(session: Session, identity: RequestIdentity) -> None:
+    bind_tenant(session, identity.tenant_id)
 
 
 def assert_tenant(session: Session, identity: RequestIdentity) -> Tenant:
@@ -405,8 +505,142 @@ def _assert_quota(current: int, limit: int, resource: str) -> None:
         )
 
 
+def get_team(session: Session, identity: RequestIdentity, team_id: str) -> Team:
+    bind_tenant_context(session, identity)
+    team = session.scalar(
+        select(Team).where(Team.id == team_id, Team.tenant_id == identity.tenant_id)
+    )
+    if team is None:
+        raise not_found("Team")
+    return team
+
+
+def team_role_of(session: Session, identity: RequestIdentity, team_id: str) -> str | None:
+    """Return the caller's team role, or None. Deactivated members hold no team role."""
+    return session.scalar(
+        select(TeamMember.team_role)
+        .join(User, User.id == TeamMember.user_id)
+        .where(
+            TeamMember.tenant_id == identity.tenant_id,
+            TeamMember.team_id == team_id,
+            User.tenant_id == identity.tenant_id,
+            User.email == identity.actor_id,
+            User.is_active.is_(True),
+        )
+    )
+
+
+def _deny_project_change(
+    session: Session,
+    identity: RequestIdentity,
+    target,
+    *,
+    code: str,
+    message: str,
+    team_id: str | None,
+) -> HTTPException:
+    # A denied change is a governance signal, so it is recorded before the request fails.
+    audit(
+        session,
+        identity,
+        "project.change_denied",
+        target,
+        {"code": code, "team_id": team_id},
+        outcome="failure",
+    )
+    session.commit()
+    return HTTPException(status.HTTP_403_FORBIDDEN, {"code": code, "message": message})
+
+
+def authorize_team_use(
+    session: Session, identity: RequestIdentity, team_id: str | None, target
+) -> None:
+    """Enforce team ownership for developers (ADR 0025).
+
+    Only developers are team-scoped. Admins govern every team, approvers and viewers review
+    across teams, and CI service accounts act for the whole organization. Reads stay
+    organization-wide so that central governance keeps full visibility.
+    """
+    if identity.role != Role.DEVELOPER.value:
+        return
+    if team_id is None:
+        if get_tenant_controls(session, identity).require_team_ownership:
+            raise _deny_project_change(
+                session,
+                identity,
+                target,
+                code="team_ownership_required",
+                message="This organization requires every project to have an owning team. "
+                "Choose one of your teams, or ask an admin to assign one.",
+                team_id=None,
+            )
+        return
+    if team_role_of(session, identity, team_id) is None:
+        team = get_team(session, identity, team_id)
+        raise _deny_project_change(
+            session,
+            identity,
+            target,
+            code="team_membership_required",
+            message=f"Only members of the {team.name} team can change its projects.",
+            team_id=team_id,
+        )
+
+
+def authorize_workload_change(
+    session: Session, identity: RequestIdentity, workload: Workload
+) -> None:
+    if identity.role != Role.DEVELOPER.value:
+        return
+    project = session.scalar(
+        select(Project).where(
+            Project.id == workload.project_id, Project.tenant_id == identity.tenant_id
+        )
+    )
+    if project is None:
+        raise not_found("Project")
+    authorize_team_use(session, identity, project.team_id, project)
+
+
+def authorize_release_change(session: Session, identity: RequestIdentity, release: Release) -> None:
+    if identity.role != Role.DEVELOPER.value:
+        return
+    authorize_workload_change(
+        session, identity, get_workload(session, identity, release.workload_id)
+    )
+
+
+def get_release_for_change(session: Session, identity: RequestIdentity, release_id: str) -> Release:
+    release = get_release(session, identity, release_id)
+    authorize_release_change(session, identity, release)
+    return release
+
+
+def get_deployment_for_change(
+    session: Session, identity: RequestIdentity, deployment_id: str
+) -> Deployment:
+    deployment = get_deployment(session, identity, deployment_id)
+    if identity.role == Role.DEVELOPER.value:
+        authorize_release_change(
+            session, identity, get_release(session, identity, deployment.release_id)
+        )
+    return deployment
+
+
+def get_rollout_for_change(
+    session: Session, identity: RequestIdentity, rollout_id: str
+) -> ProgressiveRollout:
+    rollout = get_progressive_rollout(session, identity, rollout_id)
+    if identity.role == Role.DEVELOPER.value:
+        get_deployment_for_change(session, identity, rollout.deployment_id)
+    return rollout
+
+
 def create_project(session: Session, identity: RequestIdentity, data: ProjectCreate) -> Project:
-    assert_tenant(session, identity)
+    tenant = assert_tenant(session, identity)
+    if data.team_id is not None:
+        get_team(session, identity, data.team_id)
+    authorize_team_use(session, identity, data.team_id, tenant)
     controls = get_tenant_controls(session, identity)
     project_count = session.scalar(
         select(func.count()).select_from(Project).where(Project.tenant_id == identity.tenant_id)
@@ -420,7 +654,7 @@ def create_project(session: Session, identity: RequestIdentity, data: ProjectCre
         message=f"A project with slug '{data.slug}' already exists in this organization.",
     ):
         session.flush()
-        audit(session, identity, "project.created", project)
+        audit(session, identity, "project.created", project, {"team_id": project.team_id})
     session.refresh(project)
     return project
 
@@ -434,6 +668,7 @@ def create_workload(session: Session, identity: RequestIdentity, data: WorkloadC
     )
     if project is None:
         raise not_found("Project")
+    authorize_team_use(session, identity, project.team_id, project)
     controls = get_tenant_controls(session, identity)
     workload_count = session.scalar(
         select(func.count())
@@ -551,6 +786,7 @@ def create_release(
     )
     if workload is None:
         raise not_found("Workload")
+    authorize_workload_change(session, identity, workload)
     controls = get_tenant_controls(session, identity)
     release_count = session.scalar(
         select(func.count())
@@ -611,50 +847,10 @@ def get_release(session: Session, identity: RequestIdentity, release_id: str) ->
     return release
 
 
-def list_releases(session: Session, identity: RequestIdentity) -> list[Release]:
-    assert_tenant(session, identity)
-    return list(
-        session.scalars(
-            select(Release)
-            .where(Release.tenant_id == identity.tenant_id)
-            .order_by(Release.created_at.desc())
-        )
-    )
-
-
-def preview_retention(session: Session, identity: RequestIdentity) -> dict:
-    controls = get_tenant_controls(session, identity)
-    current = now()
-    evidence_cutoff = current - timedelta(days=controls.evidence_retention_days)
-    audit_cutoff = current - timedelta(days=controls.audit_retention_days)
-    evidence = list(
-        session.scalars(
-            select(Evidence).where(
-                Evidence.tenant_id == identity.tenant_id,
-                Evidence.observed_at < evidence_cutoff,
-            )
-        )
-    )
-    events = list(
-        session.scalars(
-            select(AuditEvent).where(
-                AuditEvent.tenant_id == identity.tenant_id,
-                AuditEvent.occurred_at < audit_cutoff,
-            )
-        )
-    )
-    return {
-        "evidence_candidates": len(evidence),
-        "audit_candidates": len(events),
-        "evidence_cutoff": evidence_cutoff,
-        "audit_cutoff": audit_cutoff,
-    }
-
-
 def enqueue_evaluation(
     session: Session, identity: RequestIdentity, release_id: str
 ) -> BackgroundJob:
-    release = get_release(session, identity, release_id)
+    release = get_release_for_change(session, identity, release_id)
     job = BackgroundJob(
         tenant_id=identity.tenant_id,
         actor_id=identity.actor_id,
@@ -778,7 +974,7 @@ def _persist_evidence(
 def add_evidence(
     session: Session, identity: RequestIdentity, release_id: str, data: EvidenceCreate
 ) -> Evidence:
-    release = get_release(session, identity, release_id)
+    release = get_release_for_change(session, identity, release_id)
     return _persist_evidence(
         session,
         identity,
@@ -794,7 +990,7 @@ def add_evidence(
 def add_sbom_report(
     session: Session, identity: RequestIdentity, release_id: str, data: SBOMReportCreate
 ) -> Evidence:
-    release = get_release(session, identity, release_id)
+    release = get_release_for_change(session, identity, release_id)
     if data.subject_digest != release.artifact_digest:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -877,7 +1073,7 @@ def add_vulnerability_report(
     release_id: str,
     data: VulnerabilityReportCreate,
 ) -> Evidence:
-    release = get_release(session, identity, release_id)
+    release = get_release_for_change(session, identity, release_id)
     _assert_evidence_subject(release, data.subject_digest, "vulnerability report")
     normalized = _normalize_or_422(
         lambda: normalize_trivy_json(data.report, data.subject_digest, data.tool_version)
@@ -891,7 +1087,7 @@ def add_secret_report(
     release_id: str,
     data: SecretReportCreate,
 ) -> Evidence:
-    release = get_release(session, identity, release_id)
+    release = get_release_for_change(session, identity, release_id)
     _assert_evidence_subject(release, data.subject_digest, "secret report")
     normalized = _normalize_or_422(
         lambda: normalize_gitleaks_json(data.report, data.subject_digest, data.tool_version)
@@ -905,7 +1101,7 @@ def add_signature_report(
     release_id: str,
     data: SignatureReportCreate,
 ) -> Evidence:
-    release = get_release(session, identity, release_id)
+    release = get_release_for_change(session, identity, release_id)
     _assert_evidence_subject(release, data.subject_digest, "signature report")
     normalized = _normalize_or_422(
         lambda: normalize_cosign_verification(
@@ -925,7 +1121,7 @@ def add_provenance_report(
     release_id: str,
     data: ProvenanceReportCreate,
 ) -> Evidence:
-    release = get_release(session, identity, release_id)
+    release = get_release_for_change(session, identity, release_id)
     _assert_evidence_subject(release, data.subject_digest, "provenance report")
     normalized = _normalize_or_422(
         lambda: normalize_slsa_provenance(
@@ -1018,6 +1214,20 @@ def _desired_manifest(
     return manifest
 
 
+def default_namespace(
+    session: Session, identity: RequestIdentity, tenant: Tenant, workload: Workload
+) -> str:
+    """Give each team its own namespace so Kubernetes quotas and RBAC can follow ownership."""
+    team_slug = session.scalar(
+        select(Team.slug)
+        .join(Project, Project.team_id == Team.id)
+        .where(Project.id == workload.project_id, Project.tenant_id == identity.tenant_id)
+    )
+    name = f"vd-{tenant.slug}-{team_slug}" if team_slug else f"vd-{tenant.slug}"
+    # Truncation must not leave a trailing hyphen, which is not a valid DNS label.
+    return name[:63].rstrip("-")
+
+
 def _deployment_detail_hash(manifest: dict, release: Release, environment: str) -> str:
     canonical = json.dumps(
         {
@@ -1065,7 +1275,7 @@ def create_deployment(
     release_id: str,
     data: DeploymentCreate,
 ) -> Deployment:
-    release = get_release(session, identity, release_id)
+    release = get_release_for_change(session, identity, release_id)
     _current_approved_decision(session, identity, release)
     existing = session.scalar(
         select(Deployment).where(
@@ -1091,7 +1301,7 @@ def create_deployment(
     if workload is None:
         raise not_found("Workload")
     tenant = assert_tenant(session, identity)
-    namespace = data.namespace or f"vd-{tenant.slug}"[:63]
+    namespace = data.namespace or default_namespace(session, identity, tenant, workload)
     manifest = _desired_manifest(
         workload=workload,
         release=release,
@@ -1147,7 +1357,7 @@ def get_deployment(session: Session, identity: RequestIdentity, deployment_id: s
 
 
 def sync_deployment(session: Session, identity: RequestIdentity, deployment_id: str) -> Deployment:
-    deployment = get_deployment(session, identity, deployment_id)
+    deployment = get_deployment_for_change(session, identity, deployment_id)
     release = get_release(session, identity, deployment.release_id)
     _current_approved_decision(session, identity, release)
     deployment.state = DeploymentState.VERIFYING.value
@@ -1174,7 +1384,7 @@ def verify_deployment(
     deployment_id: str,
     data: DeploymentVerificationCreate,
 ) -> Deployment:
-    deployment = get_deployment(session, identity, deployment_id)
+    deployment = get_deployment_for_change(session, identity, deployment_id)
     if deployment.sync_status != DeploymentSyncStatus.SYNCED.value:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -1294,7 +1504,7 @@ def create_progressive_rollout(
     deployment_id: str,
     data: ProgressiveRolloutCreate,
 ) -> ProgressiveRollout:
-    deployment = get_deployment(session, identity, deployment_id)
+    deployment = get_deployment_for_change(session, identity, deployment_id)
     release = get_release(session, identity, deployment.release_id)
     _current_approved_decision(session, identity, release)
     if deployment.strategy not in {"canary", "blue_green"}:
@@ -1418,7 +1628,7 @@ def record_rollout_analysis(
     rollout_id: str,
     data: RolloutAnalysisCreate,
 ) -> ProgressiveRollout:
-    rollout = get_progressive_rollout(session, identity, rollout_id)
+    rollout = get_rollout_for_change(session, identity, rollout_id)
     if rollout.state != ProgressiveRolloutState.PROGRESSING.value:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -1560,7 +1770,7 @@ def act_on_progressive_rollout(
     rollout_id: str,
     data: RolloutActionCreate,
 ) -> ProgressiveRollout:
-    rollout = get_progressive_rollout(session, identity, rollout_id)
+    rollout = get_rollout_for_change(session, identity, rollout_id)
     allowed: dict[str, tuple[set[str], str]] = {
         "pause": (
             {ProgressiveRolloutState.PROGRESSING.value},
@@ -1632,8 +1842,16 @@ def act_on_progressive_rollout(
     return rollout
 
 
-def evaluate_release(session: Session, identity: RequestIdentity, release_id: str) -> Decision:
-    release = get_release(session, identity, release_id)
+def evaluate_release(
+    session: Session, identity: RequestIdentity, release_id: str, *, authorize: bool = True
+) -> Decision:
+    # The job runner passes authorize=False: the request that queued the job was authorized,
+    # and the runner does not know the enqueuing actor's real role.
+    release = (
+        get_release_for_change(session, identity, release_id)
+        if authorize
+        else get_release(session, identity, release_id)
+    )
     latest_decision = session.scalar(
         select(Decision)
         .where(

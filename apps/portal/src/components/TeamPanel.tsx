@@ -1,17 +1,19 @@
-import { CheckCircle2, LoaderCircle, TriangleAlert, UserPlus, Users, XCircle } from 'lucide-react'
+import { CheckCircle2, LoaderCircle, TriangleAlert, UserCheck, UserCog, UserPlus, Users, UserX, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, createUser, listUsers } from '../api'
+import { ApiError, createUser, listUsers, updateUser } from '../api'
 import { initials } from '../format'
 import { MEMBER_ROLES, ROLE_LABELS } from '../roles'
 import type { MemberRole, PortalUser, TenantContext } from '../types'
-import { EmptyState, Modal, RadioCards, SkeletonRows, Timestamp } from './ui'
+import { ConfirmDialog, EmptyState, Modal, RadioCards, SkeletonRows, Timestamp } from './ui'
 
 export function TeamPanel({ context }: { context: TenantContext }) {
   const [members, setMembers] = useState<PortalUser[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [added, setAdded] = useState<string | null>(null)
+  const [changingRole, setChangingRole] = useState<PortalUser | null>(null)
+  const [toggling, setToggling] = useState<PortalUser | null>(null)
 
   const load = useCallback(async () => {
     setLoadError(null)
@@ -27,6 +29,14 @@ export function TeamPanel({ context }: { context: TenantContext }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load()
   }, [load])
+
+  function replace(member: PortalUser, message: string) {
+    setMembers((current) => (current ?? []).map((item) => (item.id === member.id ? member : item)))
+    setAdded(message)
+  }
+
+  // Your own account and super admins are managed elsewhere, so they get no row actions.
+  const editable = (member: PortalUser) => member.email !== context.actor && member.role !== 'platform_admin'
 
   function onCreated(member: PortalUser) {
     setMembers((current) => [...(current ?? []), member])
@@ -58,10 +68,10 @@ export function TeamPanel({ context }: { context: TenantContext }) {
         ) : (
           <div className="table-wrap">
             <table className="data-table" aria-label="Organization members">
-              <thead><tr><th scope="col">Member</th><th scope="col">Role</th><th scope="col">Added by</th><th scope="col">Last sign-in</th></tr></thead>
+              <thead><tr><th scope="col">Member</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col" className="hide-sm">Added by</th><th scope="col" className="hide-sm">Last sign-in</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {members.map((member) => (
-                  <tr key={member.id}>
+                  <tr key={member.id} className={member.is_active ? undefined : 'row--muted'}>
                     <td>
                       <span className="member">
                         <span className="avatar" aria-hidden="true">{initials(member.display_name)}</span>
@@ -69,8 +79,17 @@ export function TeamPanel({ context }: { context: TenantContext }) {
                       </span>
                     </td>
                     <td><span className={`pill ${member.role === 'tenant_admin' ? 'pill--brand' : 'pill--neutral'}`}>{ROLE_LABELS[member.role]}</span></td>
-                    <td className="muted">{member.created_by ?? '—'}</td>
-                    <td className="muted nowrap">{member.last_login_at ? <Timestamp value={member.last_login_at} /> : 'Never signed in'}</td>
+                    <td>{member.is_active ? <span className="pill pill--success">Active</span> : <span className="pill pill--danger">Deactivated</span>}</td>
+                    <td className="muted hide-sm">{member.created_by ?? '—'}</td>
+                    <td className="muted nowrap hide-sm">{member.last_login_at ? <Timestamp value={member.last_login_at} /> : 'Never signed in'}</td>
+                    <td className="cell-actions">
+                      {editable(member) && (
+                        <span className="row-actions">
+                          <button type="button" className="icon-button icon-button--sm" onClick={() => { setAdded(null); setChangingRole(member) }} aria-label={`Change role of ${member.display_name}`} title="Change role"><UserCog /></button>
+                          <button type="button" className="icon-button icon-button--sm" onClick={() => { setAdded(null); setToggling(member) }} aria-label={`${member.is_active ? 'Deactivate' : 'Reactivate'} ${member.display_name}`} title={member.is_active ? 'Deactivate' : 'Reactivate'}>{member.is_active ? <UserX /> : <UserCheck />}</button>
+                        </span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -79,6 +98,35 @@ export function TeamPanel({ context }: { context: TenantContext }) {
         )}
       </div>
       {adding && <AddMemberDialog context={context} onClose={() => setAdding(false)} onCreated={onCreated} />}
+      {changingRole && (
+        <ChangeRoleDialog
+          context={context}
+          member={changingRole}
+          onClose={() => setChangingRole(null)}
+          onSaved={(member) => { setChangingRole(null); replace(member, `${member.display_name} is now ${ROLE_LABELS[member.role]}.`) }}
+        />
+      )}
+      {toggling && (
+        <ConfirmDialog
+          title={toggling.is_active ? `Deactivate ${toggling.display_name}?` : `Reactivate ${toggling.display_name}?`}
+          consequences={toggling.is_active ? [
+            'They are signed out everywhere right away and cannot sign in again.',
+            'They lose the rights of every team they belong to, but stay listed so you can restore them.',
+            'Their releases, approvals and audit history are kept.',
+          ] : [
+            'They can sign in again with their existing password.',
+            'Their previous team memberships and role apply again.',
+          ]}
+          confirmLabel={toggling.is_active ? 'Deactivate member' : 'Reactivate member'}
+          tone={toggling.is_active ? 'danger' : 'primary'}
+          onClose={() => setToggling(null)}
+          onConfirm={async () => {
+            const member = await updateUser(context, toggling.id, { is_active: !toggling.is_active })
+            setToggling(null)
+            replace(member, member.is_active ? `${member.display_name} can sign in again.` : `${member.display_name} has been deactivated and signed out.`)
+          }}
+        />
+      )}
     </section>
   )
 }
@@ -131,6 +179,47 @@ function AddMemberDialog({ context, onClose, onCreated }: { context: TenantConte
         />
         {role === 'tenant_admin' && <p className="inline-alert inline-alert--warning" role="note"><TriangleAlert aria-hidden="true" />Admins can add and remove access for everyone in this organization. Only choose this for people you trust with that.</p>}
       </form>
+    </Modal>
+  )
+}
+
+function ChangeRoleDialog({ context, member, onClose, onSaved }: { context: TenantContext; member: PortalUser; onClose: () => void; onSaved: (member: PortalUser) => void }) {
+  const [role, setRole] = useState<MemberRole>(member.role as MemberRole)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function save() {
+    setSaving(true)
+    setError(null)
+    try {
+      onSaved(await updateUser(context, member.id, { role }))
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : 'The role could not be changed.')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={`Change role of ${member.display_name}`}
+      description="The new role applies from their next request. Team memberships are kept."
+      onClose={onClose}
+      footer={<>
+        <button type="button" className="button button--secondary" onClick={onClose}>Cancel</button>
+        <button type="button" className="button button--primary" disabled={saving || role === member.role} onClick={() => void save()}>{saving ? <LoaderCircle className="spin" /> : null}Save role</button>
+      </>}
+    >
+      <div className="form-stack">
+        {error && <p className="inline-alert inline-alert--danger" role="alert"><XCircle aria-hidden="true" />{error}</p>}
+        <RadioCards
+          name="change-role"
+          legend="Role"
+          value={role}
+          onChange={setRole}
+          options={MEMBER_ROLES.map((option) => ({ value: option.role, label: ROLE_LABELS[option.role], description: option.summary, warning: option.role === 'tenant_admin' }))}
+        />
+        {role === 'tenant_admin' && role !== member.role && <p className="inline-alert inline-alert--warning" role="note"><TriangleAlert aria-hidden="true" />Admins can change every team's services and every member's access.</p>}
+      </div>
     </Modal>
   )
 }

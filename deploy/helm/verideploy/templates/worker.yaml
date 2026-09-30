@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "verideploy.name" . }}-worker
+  labels:
+    app.kubernetes.io/name: verideploy-worker
+    {{- include "verideploy.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: verideploy-worker
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: verideploy-worker
+        {{- include "verideploy.labels" . | nindent 8 }}
+    spec:
+      # Lets the worker finish the step it is on after SIGTERM.
+      terminationGracePeriodSeconds: 60
+      securityContext: {{- include "verideploy.podSecurity" . | nindent 8 }}
+      containers:
+        - name: worker
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "-m", "verideploy.worker"]
+          env:
+            # Load the source tree so the migrations directory resolves next to it.
+            - name: PYTHONPATH
+              value: /app/apps/api/src
+            - name: VERIDEPLOY_RUNTIME_API_URL
+              value: "http://{{ include "verideploy.name" . }}-api:{{ .Values.api.service.port }}"
+            {{- include "verideploy.env" . | nindent 12 }}
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+          securityContext: {{- include "verideploy.containerSecurity" . | nindent 12 }}

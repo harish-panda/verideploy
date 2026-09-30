@@ -51,6 +51,16 @@ class Role(StrEnum):
     CI_IDENTITY = "ci_identity"
 
 
+class TeamRole(StrEnum):
+    MAINTAINER = "maintainer"
+    MEMBER = "member"
+
+
+class TenantStatus(StrEnum):
+    ACTIVE = "active"
+    SUSPENDED = "suspended"
+
+
 class JobStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"

@@ -1,0 +1,26 @@
+# The HA profile runs the MCP server in production posture: every request needs a token issued
+# for the MCP audience, and live tools reach the API only by token exchange (ADR 0030).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: verideploy-release-safety-mcp
+spec:
+  template:
+    spec:
+      containers:
+        - name: mcp-server
+          env:
+            - name: VERIDEPLOY_MCP_AUTH
+              value: required
+            - name: VERIDEPLOY_MCP_PUBLIC_URL
+              value: http://verideploy-release-safety-mcp:8002
+            - name: VERIDEPLOY_OIDC_HS256_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: verideploy-secrets
+                  key: oidc-hs256-secret
+            - name: VERIDEPLOY_MCP_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: verideploy-secrets
+                  key: mcp-client-secret

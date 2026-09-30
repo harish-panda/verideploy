@@ -48,6 +48,10 @@ export interface Decision {
 }
 
 export interface ReleaseDetail extends Release {
+  legal_hold?: boolean
+  legal_hold_reason?: string | null
+  legal_hold_by?: string | null
+  legal_hold_at?: string | null
   workload: Workload
   evidence: Evidence[]
   decisions: Decision[]
@@ -154,6 +158,9 @@ export interface AuditEvent {
   outcome: string
   details: Record<string, unknown>
   occurred_at: string
+  /** Null until sealed into the organization's hash chain. */
+  sequence?: number | null
+  event_hash?: string | null
 }
 
 export interface BackgroundJob {
@@ -199,10 +206,13 @@ export interface LoginResponse {
   role: PortalRole
 }
 
+export type OrganizationStatus = 'active' | 'suspended'
+
 export interface Organization {
   id: string
   slug: string
   name: string
+  status: OrganizationStatus
   created_at: string
 }
 
@@ -220,9 +230,19 @@ export interface PortalUser {
   email: string
   display_name: string
   role: PortalRole
+  is_active: boolean
   created_by: string | null
   created_at: string
   last_login_at: string | null
+}
+
+/** The member fields every signed-in user may see. */
+export interface DirectoryUser {
+  id: string
+  email: string
+  display_name: string
+  role: PortalRole
+  is_active: boolean
 }
 
 export interface NewMember {
@@ -233,7 +253,7 @@ export interface NewMember {
 }
 
 export interface ApiProblem {
-  detail?: string | { code?: string; message?: string }
+  detail?: string | { code?: string; message?: string } | { msg?: string }[]
 }
 
 export interface AgentHealth {
@@ -270,4 +290,296 @@ export interface AgentRunResult {
   }
   answer: string
   trace: Array<{ step: number; action: string; detail: string }>
+  /** Present from agent 1.1 (ADR 0030). */
+  safety?: {
+    injection_flags: { source: string; pattern: string; excerpt: string }[]
+    denied_tools: string[]
+    output_guard: 'passed' | 'rejected' | 'not_needed'
+    guard_reason: string | null
+  }
+}
+
+export interface McpToken {
+  access_token: string
+  expires_at: number
+  audience: string
+  scope: string
+}
+
+export type TeamRole = 'maintainer' | 'member'
+
+export interface Team {
+  id: string
+  tenant_id: string
+  slug: string
+  name: string
+  description: string | null
+  created_by: string
+  created_at: string
+  member_count: number
+  project_count: number
+  /** The signed-in user's role in this team, or null when they are not a member. */
+  my_team_role: TeamRole | null
+}
+
+export interface TeamMember {
+  user_id: string
+  email: string
+  display_name: string
+  role: PortalRole
+  is_active: boolean
+  team_role: TeamRole
+  added_by: string
+  added_at: string
+}
+
+export interface CatalogWorkload {
+  id: string
+  name: string
+  workload_type: Workload['workload_type']
+  release_count: number
+  latest_release: { id: string; state: ReleaseState; artifact_digest: string; created_at: string } | null
+}
+
+export interface CatalogProject {
+  id: string
+  tenant_id: string
+  team_id: string | null
+  team_name: string | null
+  slug: string
+  name: string
+  repository_url: string
+  created_at: string
+  workloads: CatalogWorkload[]
+}
+
+export interface TeamDetail extends Team {
+  members: TeamMember[]
+  projects: CatalogProject[]
+}
+
+export interface TenantControls {
+  tenant_id: string
+  max_projects: number
+  max_workloads_per_project: number
+  max_releases_per_workload: number
+  evidence_retention_days: number
+  audit_retention_days: number
+  require_team_ownership: boolean
+  updated_by: string | null
+  updated_at: string
+}
+
+// ---------- Service monitoring (ADR 0026) ----------
+
+export type ServiceHealth = 'healthy' | 'degraded' | 'down' | 'no_data'
+export type MonitoringWindow = '1h' | '6h' | '24h' | '7d'
+
+export interface MonitorTarget {
+  workload_id: string
+  health_url: string | null
+  metrics_url: string | null
+  enabled: boolean
+  slo_availability_percent: number
+  slo_p95_latency_ms: number
+  slo_error_rate_percent: number
+  last_checked_at: string | null
+  last_status: 'up' | 'down' | 'unknown'
+  last_error: string | null
+  updated_by: string
+  updated_at: string
+}
+
+export interface MonitoringSummary {
+  availability_percent: number | null
+  p95_latency_ms: number | null
+  error_rate_percent: number | null
+  requests_per_minute: number
+  probe_latency_ms: number | null
+  cpu_percent: number | null
+  memory_mb: number | null
+}
+
+export interface ReleaseMarker {
+  deployment_id: string
+  release_id: string
+  artifact_digest: string
+  release_state: ReleaseState
+  strategy: string
+  deployed_at: string
+}
+
+export interface MonitorAlert {
+  id: string
+  workload_id: string
+  kind: 'availability' | 'latency' | 'error_rate'
+  severity: 'warning' | 'critical'
+  state: 'open' | 'acknowledged' | 'resolved'
+  summary: string
+  observed_value: number
+  threshold: number
+  release_id: string | null
+  rollback_recommended: boolean
+  opened_at: string
+  acknowledged_by: string | null
+  acknowledged_at: string | null
+  resolved_at: string | null
+  workload_name: string | null
+  team_id: string | null
+  team_name: string | null
+}
+
+export interface ServiceHealthEntry {
+  workload: {
+    id: string
+    name: string
+    workload_type: Workload['workload_type']
+    project_id: string
+    project_name: string
+    team_id: string | null
+    team_name: string | null
+  }
+  status: ServiceHealth
+  summary: MonitoringSummary
+  open_alerts: number
+  current_release: ReleaseMarker | null
+  last_seen_at: string | null
+  target: MonitorTarget | null
+  sparkline: (number | null)[]
+}
+
+export interface SeriesPoint {
+  t: string
+  requests: number
+  errors: number
+  error_rate_percent: number | null
+  p95_latency_ms: number | null
+  availability_percent: number | null
+  probe_latency_ms: number | null
+  cpu_percent: number | null
+  memory_mb: number | null
+}
+
+export interface ServiceMonitoringDetail extends ServiceHealthEntry {
+  window: MonitoringWindow
+  step_seconds: number
+  series: SeriesPoint[]
+  releases: ReleaseMarker[]
+  alerts: MonitorAlert[]
+  slo: {
+    window_days: number
+    availability_percent: number | null
+    availability_target: number
+    error_budget_remaining_percent: number | null
+  }
+}
+
+export interface MonitorTargetUpdate {
+  health_url: string | null
+  metrics_url: string | null
+  enabled: boolean
+  slo_availability_percent: number
+  slo_p95_latency_ms: number
+  slo_error_rate_percent: number
+}
+
+// ---------- Filtered lists and the inbox (roadmap phase B) ----------
+
+export interface ReleaseListItem extends Release {
+  workload_name: string
+  workload_type: Workload['workload_type']
+  project_id: string
+  project_name: string
+  team_id: string | null
+  team_name: string | null
+}
+
+export interface ReleaseStats {
+  all: number
+  approved: number
+  warning: number
+  blocked: number
+  pending: number
+}
+
+export interface AuditStats {
+  all: number
+  success: number
+  failure: number
+}
+
+export interface Page<T> {
+  items: T[]
+  total: number
+}
+
+export interface InboxItem {
+  kind: 'rollout_approval' | 'release_review' | 'rollback_recommended'
+  id: string
+  /** Every open alert a rollback decision groups; acknowledging covers them all. */
+  alert_ids?: string[]
+  title: string
+  detail: string
+  release_id: string | null
+  artifact_digest: string | null
+  workload_id: string
+  workload_name: string
+  team_name: string | null
+  requested_by: string
+  waiting_since: string
+  environment: string | null
+  can_act: boolean
+  blocked_reason: string | null
+}
+
+// ---------- Audit integrity, retention and compliance (ADR 0028) ----------
+
+export interface AuditChain {
+  valid: boolean
+  sealed_events: number
+  unsealed_events: number
+  head_sequence: number
+  head_hash: string
+  checked_at: string
+  problems: { sequence: number; event_id: string | null; problem: 'modified' | 'missing_before' | 'out_of_order' | 'relinked' | 'head_mismatch' }[]
+}
+
+export interface RetentionPreview {
+  evidence_candidates: number
+  evidence_held: number
+  evidence_pruned: number
+  audit_candidates: number
+  evidence_cutoff: string
+  audit_cutoff: string
+}
+
+export type ComplianceFramework = 'nist-ssdf' | 'soc2' | 'eu-cra'
+export type ControlStatus = 'met' | 'at_risk' | 'failing' | 'no_evidence'
+
+export interface ComplianceControl {
+  id: string
+  title: string
+  rules: string[]
+  status: ControlStatus
+  findings: { workload_id: string; workload_name: string; team_name: string | null; release_id: string; rule_id: string; outcome: string; message: string; remediation: string | null }[]
+}
+
+export interface ComplianceReport {
+  framework: ComplianceFramework
+  framework_name: string
+  services_evaluated: number
+  counts: Record<ControlStatus, number>
+  controls: ComplianceControl[]
+  disclaimer: string
+}
+
+// ---------- Platform operations (ADR 0029) ----------
+
+export interface SystemStatus {
+  database: { dialect: string; revision: string; head_revision: string; up_to_date: boolean }
+  jobs: { dispatch: string; queued: number; running: number; succeeded: number; failed: number; oldest_queued_seconds: number | null }
+  audit: { unsealed_events: number; oldest_unsealed_seconds: number | null }
+  monitoring: { enabled: boolean; targets: number; last_collected_at: string | null }
+  background_enabled: boolean
+  processes: { id: string; role: string; hostname: string; started_at: string; last_seen_at: string; alive: boolean; jobs_processed: number; last_cycle_ms: number }[]
 }

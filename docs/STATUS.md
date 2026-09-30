@@ -1,8 +1,8 @@
 # Project Status
 
-**Last updated:** 2026-09-26
+**Last updated:** 2026-09-30
 **Current phase:** Phase 6 engineering and content pack complete; student-owned finalization pending
-**Coding status:** Final feature freeze restored after the explicitly requested three-workload extension
+**Coding status:** Feature freeze lifted by Harish on 2026-09-27 for the post-freeze enterprise roadmap; phase A (ADR 0025), monitoring (ADR 0026), phase B (ADR 0027), phase C (ADR 0028), phase E (ADR 0029) and phase F (ADR 0030) complete; the roadmap is finished
 **Development mode:** Learner-led pairing; Codex acts as senior engineer, teacher and reviewer
 **Repository:** `main`, connected to `origin`
 
@@ -235,6 +235,134 @@
   Organizations gains search and a count; opaque top bar
 - Gates: 19 portal unit tests, lint and build passed; 4 mocked browser tests passed
 
+## Post-Freeze Enterprise Roadmap, Phase A: Teams and Service Ownership (2026-09-27)
+
+- Explicitly requested by Harish, who approved a six-phase roadmap: A teams and service
+  ownership, B portal and UX, C audit, retention and compliance, D observability (Prometheus
+  and Grafana as an optional compose profile), E scale, reliability and deployment, F agent
+  and MCP extension. ADR 0025 records phase A
+- Migration `0010_teams_and_ownership`: `teams` and `team_members` with PostgreSQL RLS,
+  nullable `projects.team_id`, `users.is_active`, `tenants.status` and
+  `tenant_controls.require_team_ownership`; existing projects become shared, so behavior is
+  unchanged until an admin assigns owners
+- Developers can only change their own team's services on every write path; refusals are
+  `403` and audited as `project.change_denied`; admins, approvers, viewers and CI are not
+  team-scoped; reads stay organization-wide
+- Admins change roles and deactivate members; super admins suspend and reactivate other
+  organizations; both take effect on the next request and are refused at sign-in with a reason
+- Team-owned deployments default to namespace `vd-<organization>-<team>`
+- Portal: Services catalog, Teams and team pages, member role and status actions, organization
+  suspension, team ownership policy in Settings, consequence-listing confirmations; the
+  runtime lab moved to `#/runtime`; shared data refetches when Overview, Releases or Audit
+  log opens; sign-out clears toasts
+- Gates: 169 API tests passed, 2 PostgreSQL tests passed against the integration database,
+  97 percent coverage, lint and format clean; 32 portal tests, lint, type check and build
+  passed; the migration upgraded a copy of the local database without foreign-key errors;
+  a live browser walkthrough passed the super-admin, org-admin, maintainer and developer
+  flows at desktop and mobile widths in both themes
+- Not yet done: the live Playwright proof run and `FINAL-VERIFICATION.md` were not
+  regenerated; team-scoped CI accounts and per-team cluster namespaces are open
+
+## Post-Freeze Enterprise Roadmap: Release-Aware Service Monitoring (2026-09-27)
+
+- Requested by Harish, who chose built-in collection with Prometheus optional and moved it
+  ahead of phase B; it replaces roadmap phase D. ADR 0026 records the design
+- Migration `0011_service_monitoring`: `monitor_targets`, `metric_points` and
+  `monitor_alerts`, all with PostgreSQL RLS
+- The API, agent and MCP server serve Prometheus-format request and process metrics; the
+  Argo Rollouts analysis template's metric names now exist
+- The built-in collector probes and scrapes allowlisted URLs every 30 seconds with per-target
+  leases and restart detection; services and pipelines can also push intervals
+- Availability, p95 latency and error-rate objectives per service; alerts open, update and
+  resolve automatically, recommend rolling back a release deployed in the previous 30
+  minutes, can be acknowledged and are audited as `system:monitor`
+- Portal: Monitoring page (health grid, alerts), service page (objectives, error budget, seven
+  charts with deploy markers, data table, settings), "Monitor the runtime lab", runtime health
+  link on releases; demo releases push labelled load-generator telemetry
+- Optional `observability` compose profile with Prometheus and Grafana and a provisioned
+  dashboard
+- Gates: 191 API tests passed, 3 PostgreSQL tests passed against the integration database
+  (including a check that every tenant-owned table has RLS), 97 percent coverage; 37 portal
+  tests, lint, type check and build passed; compose configuration validated; a live browser
+  run scraped the real API, agent and MCP processes and showed a healthy and a failing demo
+  release with a rollback recommendation at desktop and mobile widths in both themes
+- Not yet done: Prometheus in kind for the analysis template, OpenTelemetry, the live
+  Playwright proof run and `FINAL-VERIFICATION.md`
+
+## Post-Freeze Enterprise Roadmap, Phase B: Lists, Inbox and Comparison (2026-09-30)
+
+- ADR 0027. `GET /releases` and `GET /audit-events` filter, sort and page in the database and
+  return the filtered total in `X-Total-Count`; `/releases/stats` and `/audit-events/stats`
+  give tab counts; release items name their service, project and team
+- `GET /inbox` gathers rollouts awaiting approval, releases with warnings and recommended
+  rollbacks (grouped per service), each with whether the caller can act and why not
+- Portal: server-driven Releases (service and team columns, team and service filters in the
+  URL, debounced search, sortable, paged) and Audit log (kind-of-event filter, time order);
+  Inbox page with reasoned approval and grouped acknowledgement, and an Overview quick action;
+  Compare page for two releases of one service; App keeps only summaries; approvers no longer
+  see a "View only" label
+- Gates: 201 API tests passed, 4 PostgreSQL tests passed against the integration database,
+  97 percent coverage (100 percent for `domain/queries.py`); 42 portal tests, lint, type check
+  and build passed; the 4 mocked Playwright tests passed (retained screenshots restored
+  afterwards); a live browser run passed filtering, comparison, audit filtering and an inbox
+  approval refused for the author and completed by an approver, with no mobile overflow
+
+## Post-Freeze Enterprise Roadmap, Phase C: Audit Integrity, Retention and Compliance (2026-09-30)
+
+- ADR 0028; migration `0012_audit_chain_and_retention` (audit sequence and hashes, the RLS-covered
+  `audit_chain_heads` table, release legal holds, evidence `pruned_at`)
+- Audit events are sealed into a per-organization SHA-256 chain in the background and before
+  every verification or export; `GET /audit-events/verify` names edits, gaps, reordering and
+  truncation; JSON and CSV export; `python -m verideploy.security.audit_chain verify` checks an
+  export offline
+- Legal holds on releases (admins, reason required, audited, bundle hash unchanged); retention
+  prunes raw reports past the window, skipping holds and keeping hashes and policy inputs;
+  audit events are never deleted
+- Indicative NIST SSDF, SOC 2 and EU CRA control status per team from each service's latest
+  decision, with failing services and fixes
+- Portal: integrity check, export and seal column on the Audit log; evidence bundle download
+  and legal hold on releases; retention card in Settings; Compliance page; invalid timestamps
+  no longer crash a page
+- Gates: 220 API tests passed, 5 PostgreSQL tests passed against the integration database
+  (including sealing, verification and tamper detection), 97 percent coverage; 49 portal tests,
+  lint, type check and build passed; a live browser run verified an export offline, detected a
+  database edit at event 5, and kept 5 held reports while pruning 15
+
+## Post-Freeze Enterprise Roadmap, Phase E: Worker, Scale and Deployment (2026-09-30)
+
+- ADR 0029; migration `0013_worker_and_heartbeats` (process heartbeats, queue index)
+- Atomic job claims, stuck-job requeue and bounded retries, a shared maintenance cycle, the
+  separate `python -m verideploy.worker` (drains while work exists, graceful SIGTERM), worker
+  dispatch mode, PostgreSQL connection pool settings and advisory-locked migrations
+- `GET /system/status` and a super-admin System page; queue and sealing gauges in `/metrics`
+- `deploy/kustomize/overlays/ha` (PostgreSQL, 2 API replicas, worker, PDB, own namespace and
+  ports) and `deploy/helm/verideploy`; the local proof overlay is unchanged
+- `deploy/scripts/load_test.py`; `docs/evidence/LOAD-TEST.md` records about 500 req/s at 0%
+  errors on two replicas, a killed worker losing no jobs, no duplicate runs across 4,927 jobs,
+  and a worker throughput defect found and fixed (drain 59 s to 3 s); `docs/operations/
+  RELIABILITY.md` runbook
+- Gates: 229 API tests passed, 6 PostgreSQL tests passed against the integration database,
+  50 portal tests, lint, type check and build passed; `helm lint`, `helm template` and
+  `kubectl kustomize` passed. Not applied to a cluster: the kind cluster was stopped
+
+## Post-Freeze Enterprise Roadmap, Phase F: MCP Authorization and Agent Safety (2026-09-30)
+
+- ADR 0030. `POST /auth/mcp-token` issues 5-minute MCP-audience tokens; `POST /auth/token-exchange`
+  (RFC 8693) gives the MCP server a viewer-role delegated token with an `act` claim; the API
+  refuses MCP tokens, so nothing is passed through
+- The MCP server verifies MCP-audience tokens, can require them for every request
+  (`VERIDEPLOY_MCP_AUTH=required`, standard 401 challenge and RFC 9728 metadata), and adds live
+  read-only tools: release decision, releases needing attention, service health
+- The agent chooses tools from request fields only, calls only allowlisted read-only tools and
+  fails closed, screens questions and tool results for prompt injection, fences model input and
+  guards model output; a 22-case red-team suite passes (`docs/evidence/AGENT-RED-TEAM.md`)
+- Portal Runtime lab: "Ask about your releases" with the safety report and trace; the snapshot
+  demo sends an MCP token so it works in required mode
+- HA overlay runs MCP auth `required`; the MCP client secret is required outside development
+- Gates: 252 API tests passed, 96 percent coverage; 51 portal tests, lint, type check and build
+  passed; 22/22 red-team cases; live runs in both MCP auth modes flagged an injected service
+  name while keeping BLOCK, and required mode challenged anonymous calls
+
 ## Student-Owned Finalization
 
 - Harish completes L-20 through L-25 and the earlier open learning reviews in
@@ -264,9 +392,15 @@
 
 ## Next Authorized Work
 
-Do not add product features. Only defect fixes, claim corrections, report-template fitting,
-student learning sign-offs, presentation rehearsal and evidence retention are authorized
-inside the final freeze.
+The post-freeze roadmap is complete (phases A, B, C, E, F and monitoring). Before the final
+submission: regenerate the proof run (`deploy/scripts/final-proof.sh`) and
+`docs/evidence/FINAL-VERIFICATION.md` against the new build, refresh retained screenshots, and
+complete the student learning sign-offs for the new modules. The portal has a role-aware guided tour
+(help button or account menu; `docs/ux/DESIGN-SYSTEM.md`). A full demo company for the
+presentation is seeded by `deploy/scripts/seed_demo_company.py`
+(`docs/operations/DEMO-COMPANY.md`). Phase D was replaced by the monitoring phase.
+Work outside the approved roadmap still needs an explicit
+request.
 
 ## Phase 0 Result
 

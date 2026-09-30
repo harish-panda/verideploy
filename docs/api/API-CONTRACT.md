@@ -29,6 +29,20 @@ The resource list below is the target contract. The current implementation accep
 - `GET /tenants/{tenantId}/policies`
 - `GET /tenants/{tenantId}/audit-events`
 - `GET|PATCH /tenant-controls`, `GET /retention-preview`
+- `GET /users/directory`, `PATCH /users/{userId}`, `PATCH /organizations/{organizationId}`
+- `GET|POST /teams`, `GET /teams/{teamId}`, `POST /teams/{teamId}/members`,
+  `PATCH|DELETE /teams/{teamId}/members/{userId}`
+- `GET /projects` (catalog), `PATCH /projects/{projectId}` (owning team)
+- `GET /releases/stats`, `GET /audit-events/stats`, `GET /inbox` (ADR 0027)
+- `GET /audit-events/verify`, `GET /audit-events/export?format=json|csv`,
+  `PUT /releases/{releaseId}/legal-hold`, `POST /retention/apply`,
+  `GET /compliance/report?framework=nist-ssdf|soc2|eu-cra&team_id=` (ADR 0028)
+- `GET /system/status` (super admins; ADR 0029)
+- `POST /auth/mcp-token`, `POST /auth/token-exchange` (RFC 8693, JSON body; ADR 0030)
+- `GET /monitoring/services`, `POST /monitoring/runtime-lab`, `GET /monitoring/alerts`,
+  `POST /monitoring/alerts/{alertId}/acknowledge`
+- `GET /workloads/{workloadId}/monitoring?window=1h|6h|24h|7d`,
+  `PUT /workloads/{workloadId}/monitor`, `POST /workloads/{workloadId}/metrics`
 - `GET /.../releases/{releaseId}/evidence-bundle`
 - `GET /health/live`, `GET /health/ready`, `GET /metrics`
 
@@ -58,13 +72,31 @@ results to the same decision object for every workload type. Tenant admins may c
 quotas and retention windows. Retention preview is read-only. On PostgreSQL, non-owner
 roles are additionally filtered by tenant RLS policies.
 
+Teams and ownership (ADR 0025). A project may name an owning team (`team_id`). Developers
+may create or change a project's workloads, releases, evidence, evaluations, deployments and
+rollouts only as active members of that team; otherwise the API returns `403` with
+`team_membership_required`, or `team_ownership_required` for a shared project when the
+organization requires ownership. Admins, approvers, viewers (read-only) and CI identities are
+not team-scoped. `PATCH /users/{userId}` accepts `role` and `is_active`; admins cannot change
+their own account or a super admin. `PATCH /organizations/{organizationId}` accepts
+`status` (`active` or `suspended`) from super admins for other organizations. Every
+authenticated request is refused with `403 organization_suspended` while the organization is
+suspended and with `401` once the member is deactivated.
+
+Monitoring (ADR 0026). Pushed metric batches hold 1 to 240 intervals from the last 24 hours;
+error counts cannot exceed request counts, and latency is sent either as nine bucket counts
+(bounds 25, 50, 100, 250, 500, 1000, 2500 and 5000 ms, then +Inf) or as samples scaled to the
+request count. Pushing, configuring and acknowledging follow team ownership; reading is
+organization-wide. Invalid or non-allowlisted monitoring URLs return
+`422 monitor_url_not_allowed`. Every VeriDeploy process serves Prometheus text at `/metrics`.
+
 ## Contract Rules
 
 IDs alone never authorize access. List endpoints paginate and filter. Mutations return resource/version identifiers. Webhooks authenticate issuer and bind repository/workload/digest. Errors distinguish unauthorized, forbidden, conflict, invalid transition, unavailable dependency and failed policy. OpenAPI becomes executable source of truth in Phase 1.
 
 Current `POST /releases` requests require an `Idempotency-Key` of 8 to 128 URL-safe characters. An identical retry returns the original release with `Idempotency-Replayed: true`. Reusing the key for a different request returns `409 idempotency_key_reused`. Keys are isolated by tenant and operation.
 
-Current `GET /releases` returns the authenticated tenant's release cases newest first. `GET /releases/{releaseId}` includes evidence and versioned decisions for portal inspection.
+`GET /releases` returns one page of the tenant's releases, each with its workload, project and owning team. It is filtered by `state` (`pending` covers evidence-pending and evaluating), `team_id` (a team or `shared`), `workload_id` and a case-insensitive `q`, and sorted by `sort` (`newest`, `oldest`, `status` or `author`). `limit` defaults to 100 and allows at most 500; the filtered total is returned in `X-Total-Count`. `GET /audit-events` pages the same way, with `outcome`, `q`, `action` (an exact action or a family prefix), `actor`, `since` and `order`. The `/stats` endpoints return per-tab counts under the same filters. `GET /inbox` lists rollouts awaiting approval, releases with warnings and recommended rollbacks (one per service), each with `can_act` and a `blocked_reason` (ADR 0027). `GET /releases/{releaseId}` includes evidence and versioned decisions for portal inspection.
 
 Bearer tokens must provide valid `iss`, `aud`, `exp`, `sub`, `tenant_id` and `role` claims. Viewer identities are read-only. CI identities can submit releases and evidence but cannot modify the project or workload registry.
 

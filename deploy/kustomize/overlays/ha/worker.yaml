@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: verideploy-worker
+  labels:
+    app.kubernetes.io/name: verideploy-worker
+    app.kubernetes.io/part-of: verideploy
+spec:
+  # More replicas are safe: job claims, sealing and monitoring leases each admit one process.
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: verideploy-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: verideploy-worker
+        app.kubernetes.io/part-of: verideploy
+    spec:
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: verideploy-api:local
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "verideploy.worker"]
+          env:
+            # Load the source tree so the migrations directory resolves next to it.
+            - name: PYTHONPATH
+              value: /app/apps/api/src
+            - name: VERIDEPLOY_ENVIRONMENT
+              value: staging
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: verideploy-secrets
+                  key: postgres-password
+            - name: VERIDEPLOY_DATABASE_URL
+              value: postgresql+psycopg://verideploy:$(POSTGRES_PASSWORD)@verideploy-postgres:5432/verideploy
+            - name: VERIDEPLOY_OIDC_HS256_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: verideploy-secrets
+                  key: oidc-hs256-secret
+            - name: VERIDEPLOY_JOB_DISPATCH
+              value: worker
+            - name: VERIDEPLOY_MCP_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: verideploy-secrets
+                  key: mcp-client-secret
+            - name: VERIDEPLOY_RUNTIME_API_URL
+              value: http://verideploy-api:8000
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
