@@ -292,8 +292,16 @@ def test_non_development_startup_refuses_the_default_signing_secret():
         Settings(
             environment="production", oidc_hs256_secret="rotated"
         ).assert_safe_for_environment()
+    # So must the key that encrypts TOTP secrets at rest (ADR 0033).
+    with pytest.raises(RuntimeError, match="MFA_ENCRYPTION_KEY"):
+        Settings(
+            environment="production", oidc_hs256_secret="rotated", mcp_client_secret="rotated-mcp"
+        ).assert_safe_for_environment()
     Settings(
-        environment="production", oidc_hs256_secret="rotated", mcp_client_secret="rotated-mcp"
+        environment="production",
+        oidc_hs256_secret="rotated",
+        mcp_client_secret="rotated-mcp",
+        mfa_encryption_key="cm90YXRlZC1rZXktZm9yLXByb2R1Y3Rpb24tMzJieXQ=",
     ).assert_safe_for_environment()
     Settings(environment="development").assert_safe_for_environment()
 

@@ -1,29 +1,23 @@
 import { Activity, Boxes, Building2, CircleHelp, Gauge, Inbox, ShieldCheck, ChevronRight, FileClock, FlaskConical, LayoutDashboard, Menu, Moon, RefreshCw, Rocket, Settings, Sun, Users, UsersRound, X, XCircle } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ApiError, getInbox, getReleaseStats, isSessionExpired, listAudit, listReleases, runScenario } from './api'
 import { Brand } from './components/Brand'
-import { LiveAgentPanel } from './components/LiveAgentPanel'
-import { RuntimeWorkloadsPanel } from './components/RuntimeWorkloadsPanel'
 import { ScenarioMenu, Toasts, UserMenu } from './components/Shell'
 import { Tour, TourPrompt } from './components/Tour'
+import { MfaEnrollmentGate } from './components/TwoStep'
 import type { Toast } from './components/Shell'
-import { PageHeader } from './components/ui'
+import { PageHeader, SkeletonRows } from './components/ui'
 import { relativeTime } from './format'
 import { AuditLogPage } from './pages/AuditLog'
-import { ComparePage } from './pages/Compare'
-import { CompliancePage } from './pages/Compliance'
 import { InboxPage } from './pages/Inbox'
-import { MonitoringPage, ServiceMonitoringPage } from './pages/Monitoring'
 import { OverviewPage } from './pages/Overview'
 import { ReleaseDetailPage } from './pages/ReleaseDetail'
 import { ReleasesPage } from './pages/Releases'
 import { ServicesPage } from './pages/Services'
 import { TeamDetailPage, TeamsPage } from './pages/Teams'
-import { OrganizationsPage } from './pages/Organizations'
 import { MembersPage, SettingsPage } from './pages/Settings'
 import { SignIn } from './pages/SignIn'
-import { SystemPage } from './pages/System'
 import { canManageMembers, canManageOrganizations } from './roles'
 import { href, navigate, useRoute } from './router'
 import type { Route } from './router'
@@ -31,6 +25,15 @@ import { SCENARIOS } from './scenarios'
 import { markTourSeen, tourFor, tourSeen } from './tour'
 import type { ScenarioKind } from './scenarios'
 import type { AuditEvent, PortalRole, ReleaseListItem, ReleaseStats, TenantContext } from './types'
+
+// Pages most people open rarely load on demand, which keeps the first download small.
+const ComparePage = lazy(() => import('./pages/Compare').then((module) => ({ default: module.ComparePage })))
+const CompliancePage = lazy(() => import('./pages/Compliance').then((module) => ({ default: module.CompliancePage })))
+const MonitoringPage = lazy(() => import('./pages/Monitoring').then((module) => ({ default: module.MonitoringPage })))
+const ServiceMonitoringPage = lazy(() => import('./pages/Monitoring').then((module) => ({ default: module.ServiceMonitoringPage })))
+const OrganizationsPage = lazy(() => import('./pages/Organizations').then((module) => ({ default: module.OrganizationsPage })))
+const SystemPage = lazy(() => import('./pages/System').then((module) => ({ default: module.SystemPage })))
+const RuntimeLab = lazy(() => import('./pages/RuntimeLab').then((module) => ({ default: module.RuntimeLab })))
 
 const STORAGE_KEY = 'verideploy.tenant-context'
 const THEME_KEY = 'verideploy.theme'
@@ -158,17 +161,24 @@ function App() {
       setUpdatedAt(new Date().toISOString())
       setVersion((value) => value + 1)
     } catch (reason) {
+      if (reason instanceof ApiError && reason.code === 'mfa_session_required') return signOut(reason.message)
       if (reason instanceof ApiError && reason.status === 401) return expireSession()
+      // The organization started requiring two-step sign-in during this session.
+      if (reason instanceof ApiError && reason.code === 'mfa_enrollment_required') {
+        // Keep the same object when the flag is already set, or this refresh would trigger itself.
+        return setContext((current) => (current && !current.mfaEnrollmentRequired ? { ...current, mfaEnrollmentRequired: true } : current))
+      }
       setError(reason instanceof ApiError ? reason.message : 'The portal could not reach VeriDeploy.')
     } finally {
       setRefreshing(false)
     }
-  }, [expireSession])
+  }, [expireSession, signOut])
 
   useEffect(() => {
     // Fetching server state is the intended external synchronization for a new tenant context.
+    // Nothing but setup is allowed until two-step sign-in is on, so there is nothing to load yet.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (context) void refresh(context)
+    if (context && !context.mfaEnrollmentRequired) void refresh(context)
   }, [context, refresh])
 
   // Pages that show the shared release list or audit trail refetch on entry, so changes made on
@@ -206,12 +216,21 @@ function App() {
     }
   }
 
-  function saveContext(next: TenantContext) {
+  function saveContext(next: TenantContext, recoveryCodesRemaining: number | null = null) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
     setNotice(null)
     setTourPrompt(!tourSeen(next))
     setContext(next)
     navigate(href.overview)
+    if (recoveryCodesRemaining !== null && recoveryCodesRemaining <= 3) {
+      pushToast({ tone: 'danger', title: `${recoveryCodesRemaining} recovery code${recoveryCodesRemaining === 1 ? '' : 's'} left`, detail: 'Ask an admin to reset your two-step sign-in, then set it up again for new codes.' })
+    }
+  }
+
+  /** A new session for the same person, such as after turning on two-step sign-in. */
+  function replaceSession(next: TenantContext) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    setContext(next)
   }
 
   function startTour() {
@@ -228,6 +247,18 @@ function App() {
   }
 
   if (!context) return <SignIn onComplete={saveContext} theme={theme} setTheme={setTheme} notice={notice} />
+  if (context.mfaEnrollmentRequired) {
+    return (
+      <MfaEnrollmentGate
+        context={context}
+        // The password-only session stops working once the second step is on, so swap it at once
+        // and keep showing setup until the recovery codes are saved.
+        onEnabled={(next) => replaceSession({ ...next, mfaEnrollmentRequired: true })}
+        onEnrolled={() => saveContext({ ...context, mfaEnrollmentRequired: false })}
+        onSignOut={() => signOut()}
+      />
+    )
+  }
 
   const canRunScenarios = context.role ? WRITER_ROLES.includes(context.role) : false
   // Table pages fit the window and scroll inside their card; other pages scroll normally.
@@ -318,6 +349,7 @@ function App() {
               <button className="icon-button icon-button--sm" onClick={() => setError(null)} aria-label="Dismiss error"><X /></button>
             </div>
           )}
+          <Suspense fallback={<div className="card"><div className="card__body"><SkeletonRows rows={5} label="Loading page" /></div></div>}>
           {route.page === 'overview' && <OverviewPage context={context} stats={stats} releases={releases} audit={audit} inboxCount={inboxCount} canRunScenarios={canRunScenarios} />}
           {route.page === 'releases' && <ReleasesPage context={context} filter={route.status} team={route.team} workload={route.workload} version={version} onUnauthorized={expireSession} />}
           {route.page === 'inbox' && <InboxPage context={context} version={version} onChange={() => void refresh(context)} onUnauthorized={expireSession} />}
@@ -330,17 +362,12 @@ function App() {
           {route.page === 'team' && <TeamDetailPage context={context} id={route.id} onUnauthorized={expireSession} />}
           {route.page === 'compliance' && <CompliancePage context={context} onUnauthorized={expireSession} />}
           {route.page === 'audit' && <AuditLogPage context={context} version={version} onUnauthorized={expireSession} />}
-          {route.page === 'runtime' && (
-            <>
-              <PageHeader title="Runtime lab" description="Check that the API, the release-advisor AI agent and the MCP server are running, then send the agent a live request." />
-              <RuntimeWorkloadsPanel context={context} />
-              <LiveAgentPanel context={context} />
-            </>
-          )}
+          {route.page === 'runtime' && <RuntimeLab context={context} />}
           {route.page === 'members' && <MembersPage context={context} />}
           {route.page === 'organizations' && (canManageOrganizations(context.role) ? <OrganizationsPage context={context} /> : <PageHeader title="Organizations" description="Only super admins can create and view organizations." />)}
-          {route.page === 'settings' && <SettingsPage context={context} />}
+          {route.page === 'settings' && <SettingsPage context={context} onSessionChange={replaceSession} />}
           {route.page === 'system' && (canManageOrganizations(context.role) ? <SystemPage context={context} onUnauthorized={expireSession} /> : <PageHeader title="System" description="Only super admins can see platform operations." />)}
+          </Suspense>
         </main>
       </div>
       {touring && <Tour steps={tourFor(context)} onClose={endTour} />}

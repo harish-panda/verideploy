@@ -1,12 +1,14 @@
-import { Boxes, ChevronRight, LoaderCircle, Plus, Search, ShieldCheck, ShieldX, UserMinus, UserPlus, Users, UsersRound, XCircle } from 'lucide-react'
+import { Boxes, CheckCircle2, ChevronRight, LoaderCircle, Plus, Search, ShieldCheck, ShieldX, UserMinus, UserPlus, Users, UsersRound, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { addTeamMember, ApiError, createTeam, getTeam, listDirectory, listTeams, removeTeamMember, updateTeamMember } from '../api'
 import { serviceRows } from '../catalog'
 import { ServiceTable } from '../components/Catalog'
+import { RegisterServiceDialog } from '../components/RegisterServiceDialog'
 import { Card, ConfirmDialog, EmptyState, Modal, PageHeader, RadioCards, Select, SkeletonRows, Timestamp } from '../components/ui'
 import { initials } from '../format'
-import { canManageTeamMembers, canManageTeams, ROLE_LABELS, TEAM_ROLE_LABELS, TEAM_ROLES } from '../roles'
+import { canDeploy, canManageTeamMembers, canManageTeams, ROLE_LABELS, TEAM_ROLE_LABELS, TEAM_ROLES } from '../roles'
+import { registeredNotice } from '../serviceProfile'
 import { href, navigate } from '../router'
 import type { DirectoryUser, Team, TeamDetail, TeamMember, TeamRole, TenantContext } from '../types'
 import { Kpi } from './Overview'
@@ -154,6 +156,8 @@ export function TeamDetailPage({ context, id, onUnauthorized }: { context: Tenan
   const [team, setTeam] = useState<TeamDetail | null>(null)
   const [error, setError] = useState<{ message: string; missing: boolean } | null>(null)
   const [adding, setAdding] = useState(false)
+  const [registering, setRegistering] = useState(false)
+  const [serviceNotice, setServiceNotice] = useState<string | null>(null)
   const [removing, setRemoving] = useState<TeamMember | null>(null)
   const [memberError, setMemberError] = useState<string | null>(null)
 
@@ -189,6 +193,8 @@ export function TeamDetailPage({ context, id, onUnauthorized }: { context: Tenan
   if (team === null) return <><PageHeader title="Team" /><Card><SkeletonRows rows={5} label="Loading team" /></Card></>
 
   const manage = canManageTeamMembers(context.role, team)
+  // Admins register for any team; developers only for teams they belong to.
+  const canRegister = canDeploy(context.role) && (context.role !== 'developer' || team.my_team_role !== null)
   const rows = serviceRows(team.projects)
   const latest = rows.flatMap((row) => (row.workload?.latest_release ? [row.workload.latest_release.state] : []))
 
@@ -220,7 +226,14 @@ export function TeamDetailPage({ context, id, onUnauthorized }: { context: Tenan
         <Kpi label="Blocked" value={latest.filter((state) => state === 'blocked').length} detail="Latest release blocked" icon={<ShieldX />} tone="danger" />
       </section>
 
-      <Card id="team-services" title="Services" description="Latest release decision for each service this team owns." flush>
+      <Card
+        id="team-services"
+        title="Services"
+        description="Latest release decision for each service this team owns."
+        flush
+        actions={canRegister ? <button type="button" className="button button--primary" onClick={() => setRegistering(true)}><Plus /> Register service</button> : undefined}
+      >
+        {serviceNotice && <p className="inline-alert inline-alert--success card__notice" role="status"><CheckCircle2 aria-hidden="true" />{serviceNotice}</p>}
         {rows.length === 0
           ? <div className="card__body"><EmptyState icon={<UsersRound />} title="No projects yet">{canManageTeams(context.role) ? <>Assign projects to this team from <a href={href.services}>Services</a>.</> : 'An admin can assign projects to this team.'}</EmptyState></div>
           : <ServiceTable rows={rows} caption={`${team.name} services`} showOwner={false} />}
@@ -274,6 +287,19 @@ export function TeamDetailPage({ context, id, onUnauthorized }: { context: Tenan
         )}
       </Card>
 
+      {registering && (
+        <RegisterServiceDialog
+          context={context}
+          teams={[team]}
+          defaultTeamId={team.id}
+          onClose={() => setRegistering(false)}
+          onRegistered={(service) => {
+            setRegistering(false)
+            setServiceNotice(registeredNotice(service))
+            void load()
+          }}
+        />
+      )}
       {adding && (
         <AddTeamMemberDialog
           context={context}

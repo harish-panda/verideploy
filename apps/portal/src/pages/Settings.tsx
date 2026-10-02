@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, applyRetention, changePassword, getRetentionPreview, getTenantControls, updateTenantControls } from '../api'
 import { TeamPanel } from '../components/TeamPanel'
+import { RequireMfaSetting, TwoStepSettings } from '../components/TwoStep'
 import { ConfirmDialog, CopyButton, PageHeader, SkeletonRows, Timestamp } from '../components/ui'
 import { canManageMembers, ROLE_LABELS } from '../roles'
 import { href } from '../router'
@@ -23,7 +24,7 @@ export function MembersPage({ context }: { context: TenantContext }) {
   )
 }
 
-export function SettingsPage({ context }: { context: TenantContext }) {
+export function SettingsPage({ context, onSessionChange }: { context: TenantContext; onSessionChange: (next: TenantContext) => void }) {
   return (
     <>
       <PageHeader title="Settings" description="Your organization, your account and your password." />
@@ -50,6 +51,8 @@ export function SettingsPage({ context }: { context: TenantContext }) {
           </div>
         </section>
       </div>
+      <TwoStepSettings context={context} onSessionChange={onSessionChange} />
+      {canManageMembers(context.role) && <RequireMfaSetting context={context} />}
       <TeamOwnershipSetting context={context} />
       <RetentionSetting context={context} />
       <ChangePassword context={context} />

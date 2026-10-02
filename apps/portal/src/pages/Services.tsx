@@ -1,10 +1,13 @@
-import { Boxes, CheckCircle2, LoaderCircle, Search, ShieldAlert, XCircle } from 'lucide-react'
+import { Boxes, CheckCircle2, LoaderCircle, Plus, Search, ShieldAlert, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, listCatalog, listTeams, setProjectOwner } from '../api'
 import { serviceRows } from '../catalog'
 import { ServiceTable } from '../components/Catalog'
+import { RegisterServiceDialog } from '../components/RegisterServiceDialog'
+import type { RegisteredService } from '../serviceProfile'
 import { EmptyState, Modal, PageHeader, Select, SkeletonRows, Tabs } from '../components/ui'
-import { canManageTeams } from '../roles'
+import { canDeploy, canManageTeams } from '../roles'
+import { registeredNotice } from '../serviceProfile'
 import type { CatalogProject, Team, TenantContext } from '../types'
 
 type OwnerFilter = 'all' | 'mine' | 'shared'
@@ -18,6 +21,7 @@ export function ServicesPage({ context, onUnauthorized }: { context: TenantConte
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<CatalogProject | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [registering, setRegistering] = useState(false)
 
   const load = useCallback(async () => {
     setError(null)
@@ -51,7 +55,11 @@ export function ServicesPage({ context, onUnauthorized }: { context: TenantConte
 
   return (
     <>
-      <PageHeader title="Services" description={`Every service in ${context.name}, the team that owns it and its latest release decision. Only a service's own team can release or deploy it.`} />
+      <PageHeader
+        title="Services"
+        description={`Every service in ${context.name}, the team that owns it and its latest release decision. Only a service's own team can release or deploy it.`}
+        actions={canDeploy(context.role) ? <button type="button" className="button button--primary" onClick={() => setRegistering(true)}><Plus /> Register service</button> : undefined}
+      />
       <section className="card card--flush card--fill" aria-label="Service catalog">
         <div className="card__tabs">
           <Tabs<OwnerFilter>
@@ -82,13 +90,25 @@ export function ServicesPage({ context, onUnauthorized }: { context: TenantConte
         ) : projects === null ? (
           <div className="card__body"><SkeletonRows rows={5} label="Loading services" /></div>
         ) : all.length === 0 ? (
-          <div className="card__body"><EmptyState icon={<Boxes />} title="No services yet">Services appear here when a team registers one or runs a demo release.</EmptyState></div>
+          <div className="card__body"><EmptyState icon={<Boxes />} title="No services yet" action={canDeploy(context.role) ? <button type="button" className="button button--primary" onClick={() => setRegistering(true)}><Plus /> Register service</button> : undefined}>Register a service so its team can release it, or run a demo release.</EmptyState></div>
         ) : rows.length === 0 ? (
           <div className="card__body"><EmptyState icon={<Search />} title="No matching services">Try another owner, team or search term.</EmptyState></div>
         ) : (
           <ServiceTable rows={rows} caption="Services" onChangeOwner={canManageTeams(context.role) ? setEditing : undefined} />
         )}
       </section>
+      {registering && (
+        <RegisterServiceDialog
+          context={context}
+          teams={teams}
+          onClose={() => setRegistering(false)}
+          onRegistered={(service: RegisteredService) => {
+            setRegistering(false)
+            setNotice(registeredNotice(service))
+            void load()
+          }}
+        />
+      )}
       {editing && (
         <OwnerDialog
           context={context}

@@ -56,6 +56,7 @@ their original identifiers.
 | `tenant_admin` | Admin |
 | `platform_admin` | Super admin |
 | `ci_identity` | CI service account |
+| MFA / TOTP | Two-step sign-in |
 | Evidence | Security scans |
 | Evidence revision | Scan revision |
 | Artifact digest | Image digest |
@@ -206,3 +207,34 @@ person and organization in `localStorage`, never on the server).
   Escape ends the tour and focus returns to where it started. Motion follows the global
   reduced-motion rule, and the scrim has its own light and dark token (`--tour-scrim`).
 - The prompt sits above menus but below dialogs and toasts, so it never covers a confirmation.
+
+## Registration and Delivery Controls (ADR 0031)
+
+- **Register service** (Services page, team page) is one wide dialog: identity and owner, a type
+  choice, type-specific settings, a tools editor for agents and MCP servers, and optional
+  monitoring. Settings the release policy will block are listed live in a warning note
+  (`serviceProfile.policyWarnings`); they never prevent registration.
+- The release page's delivery card holds the delivery controls, each opening a dialog that lists
+  its consequences:
+  - **Deploy** for approved releases without a deployment
+  - **Start rollout** once a progressive deployment is synced and healthy
+  - **Pause / Resume / Abort / Roll back** in the states `src/delivery.ts` allows
+  - **Approve promotion** for approvers who did not submit the release
+
+  Abort and Roll back use the danger style and need a reason of at least 5 characters.
+- Between writing desired state and GitOps reporting back, the card says "Waiting for GitOps
+  sync" or "Verifying the deployment" with an info pill, never "healthy" or "degraded".
+
+## Two-Step Sign-In (ADR 0033)
+
+- The UI says "two-step sign-in", not MFA or TOTP, and names the apps people know (Google
+  Authenticator, Microsoft Authenticator, 1Password).
+- Sign-in shows a second step for enrolled members, with a switch to a recovery code and a note
+  that an admin can reset a lost phone. The code field accepts digits only.
+- Setup is one panel: the QR code (always black on white so any camera reads it, loaded on
+  demand), the key in groups of four, and a confirm code. Recovery codes are shown once, with
+  Copy and Download, and the member must press "I saved my codes" to leave.
+- When the organization requires it, an unenrolled member sees only the setup page, with Sign
+  out, until it is done. Settings shows each member's own card and, for admins, the
+  organization switch; Members shows a Two-step column and a reset action whose confirmation
+  warns that resets are how a stolen password gets used.

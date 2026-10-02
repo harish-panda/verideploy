@@ -13,6 +13,10 @@ import type {
   DirectoryUser,
   InboxItem,
   LoginResponse,
+  MfaChallenge,
+  MfaEnabled,
+  MfaSetup,
+  MfaStatus,
   McpToken,
   MonitorAlert,
   MonitoringWindow,
@@ -33,6 +37,7 @@ import type {
   RetentionPreview,
   SystemStatus,
   TenantContext,
+  Workload,
   RuntimeWorkloadStatus,
   ServiceHealthEntry,
   ServiceMonitoringDetail,
@@ -49,6 +54,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** The API's stable error code, such as "mfa_enrollment_required", when it sent one. */
+    readonly code?: string,
   ) {
     super(message)
   }
@@ -68,11 +75,21 @@ async function send(path: string, init: RequestInit = {}, context?: TenantContex
   if (!response.ok) {
     const problem = (await response.json().catch(() => ({}))) as ApiProblem
     const detail = problem.detail
-    // FastAPI validation errors arrive as a list of problems.
-    const message = typeof detail === 'string' ? detail : Array.isArray(detail) ? undefined : detail?.message
-    throw new ApiError(message ?? `Request failed with status ${response.status}`, response.status)
+    // FastAPI validation errors arrive as a list of problems; name the field each one is about.
+    const message = typeof detail === 'string' ? detail : Array.isArray(detail) ? validationMessage(detail) : detail?.message
+    const code = typeof detail === 'object' && detail !== null && !Array.isArray(detail) ? detail.code : undefined
+    throw new ApiError(message ?? `Request failed with status ${response.status}`, response.status, code)
   }
   return response
+}
+
+function validationMessage(problems: { msg?: string; loc?: (string | number)[] }[]) {
+  const lines = problems.slice(0, 3).map((problem) => {
+    const field = (problem.loc ?? []).filter((part) => part !== 'body').join(' › ')
+    const text = (problem.msg ?? 'is invalid').replace(/^Value error, /, '')
+    return field ? `${field}: ${text}` : text
+  })
+  return lines.length ? lines.join('; ') : undefined
 }
 
 async function request<T>(path: string, init: RequestInit = {}, context?: TenantContext): Promise<T> {
@@ -108,16 +125,45 @@ function toContext(session: LoginResponse): TenantContext {
     token: session.access_token,
     role: session.role,
     expiresAt: session.expires_at,
+    mfaEnrollmentRequired: session.mfa_enrollment_required ?? false,
   }
 }
 
-export async function signIn(tenantSlug: string, email: string, password: string): Promise<TenantContext> {
-  const session = await request<LoginResponse>('/auth/login', {
+export type SignInResult = { kind: 'session'; context: TenantContext; recoveryCodesRemaining: number | null } | { kind: 'mfa'; challenge: MfaChallenge }
+
+/** The password step. Members who use two-step sign-in get a challenge to answer with a code. */
+export async function signIn(tenantSlug: string, email: string, password: string): Promise<SignInResult> {
+  const result = await request<LoginResponse | MfaChallenge>('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ tenant_slug: tenantSlug, email, password }),
   })
-  return toContext(session)
+  if ('mfa_required' in result) return { kind: 'mfa', challenge: result }
+  return { kind: 'session', context: toContext(result), recoveryCodesRemaining: null }
 }
+
+export async function verifyMfa(challenge: MfaChallenge, code: string): Promise<SignInResult> {
+  const session = await request<LoginResponse>('/auth/mfa/verify', {
+    method: 'POST',
+    body: JSON.stringify({ mfa_token: challenge.mfa_token, code }),
+  })
+  return { kind: 'session', context: toContext(session), recoveryCodesRemaining: session.recovery_codes_remaining ?? null }
+}
+
+export const getMfaStatus = (context: TenantContext) => request<MfaStatus>('/auth/mfa', {}, context)
+
+export const startMfaSetup = (context: TenantContext) => post<MfaSetup>(context, '/auth/mfa/setup')
+
+/** Confirms the authenticator app; the result's session replaces the current one. */
+export async function enableMfa(context: TenantContext, code: string) {
+  const result = await post<MfaEnabled>(context, '/auth/mfa/enable', { code })
+  return { recoveryCodes: result.recovery_codes, context: toContext(result.session) }
+}
+
+export const disableMfa = (context: TenantContext, password: string, code: string) =>
+  post<void>(context, '/auth/mfa/disable', { password, code })
+
+export const resetMemberMfa = (context: TenantContext, userId: string) =>
+  post<PortalUser>(context, `/users/${userId}/mfa/reset`)
 
 export const isSessionExpired = (context: TenantContext) =>
   context.expiresAt !== undefined && context.expiresAt * 1000 <= Date.now()
@@ -167,7 +213,7 @@ export const setProjectOwner = (context: TenantContext, projectId: string, teamI
 
 export const getTenantControls = (context: TenantContext) => request<TenantControls>('/tenant-controls', {}, context)
 
-export const updateTenantControls = (context: TenantContext, changes: Partial<Pick<TenantControls, 'require_team_ownership'>>) =>
+export const updateTenantControls = (context: TenantContext, changes: Partial<Pick<TenantControls, 'require_team_ownership' | 'require_mfa'>>) =>
   request<TenantControls>('/tenant-controls', { method: 'PATCH', body: JSON.stringify(changes) }, context)
 
 export const setOrganizationStatus = (context: TenantContext, organizationId: string, status: OrganizationStatus) =>
@@ -320,6 +366,39 @@ export const getComplianceReport = (context: TenantContext, framework: Complianc
 
 export const approveRollout = (context: TenantContext, rolloutId: string, reason: string) =>
   post<ProgressiveRollout>(context, `/rollouts/${rolloutId}/approve`, { reason })
+
+export type RolloutAction = 'pause' | 'resume' | 'abort' | 'rollback'
+
+export const actOnRollout = (context: TenantContext, rolloutId: string, action: RolloutAction, reason: string) =>
+  post<ProgressiveRollout>(context, `/rollouts/${rolloutId}/actions`, { action, reason })
+
+export type DeploymentPlan = { environment: string; strategy: 'rolling' | 'canary' | 'blue_green'; replicas: number }
+
+/** Writes the digest-pinned desired state; Argo CD applies it and reports sync and health back. */
+export const deployRelease = (context: TenantContext, releaseId: string, plan: DeploymentPlan) =>
+  post<Deployment>(context, `/releases/${releaseId}/deployments`, plan)
+
+export type RolloutPlan = {
+  stable_digest: string
+  auto_promote: boolean
+  requires_manual_approval: boolean
+  thresholds: { max_error_rate_percent: number; max_p95_latency_ms: number; min_availability_percent: number; min_sample_count: number }
+}
+
+export const startRollout = (context: TenantContext, deploymentId: string, plan: RolloutPlan) =>
+  post<ProgressiveRollout>(context, `/deployments/${deploymentId}/rollouts`, plan)
+
+export type NewService = {
+  project: { slug: string; name: string; repository_url: string; team_id: string | null }
+  workload: { name: string; workload_type: Workload['workload_type']; profile: Record<string, unknown> }
+  monitoring: MonitorTargetUpdate | null
+}
+
+export const createProject = (context: TenantContext, project: NewService['project']) =>
+  post<{ id: string; slug: string; name: string; team_id: string | null }>(context, '/projects', project)
+
+export const createWorkload = (context: TenantContext, projectId: string, workload: NewService['workload']) =>
+  post<Workload>(context, '/workloads', { project_id: projectId, ...workload })
 
 async function publicRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)

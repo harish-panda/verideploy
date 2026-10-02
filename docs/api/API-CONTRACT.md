@@ -36,9 +36,15 @@ The resource list below is the target contract. The current implementation accep
 - `GET /releases/stats`, `GET /audit-events/stats`, `GET /inbox` (ADR 0027)
 - `GET /audit-events/verify`, `GET /audit-events/export?format=json|csv`,
   `PUT /releases/{releaseId}/legal-hold`, `POST /retention/apply`,
-  `GET /compliance/report?framework=nist-ssdf|soc2|eu-cra&team_id=` (ADR 0028)
+  `GET /compliance/report?framework=nist-ssdf|soc2|iso-27001|pci-dss|hipaa|eu-cra|ai-governance&team_id=` (ADR 0028, ADR 0032); each control lists its rule findings and platform `checks`, and the report adds `scope`, `note` and `platform_checks`
 - `GET /system/status` (super admins; ADR 0029)
 - `POST /auth/mcp-token`, `POST /auth/token-exchange` (RFC 8693, JSON body; ADR 0030)
+- Two-step sign-in (ADR 0033): `POST /auth/login` returns either a session or
+  `{mfa_required, mfa_token, expires_at}`; `POST /auth/mfa/verify` (challenge + code or recovery
+  code); `GET /auth/mfa`; `POST /auth/mfa/setup`, `/auth/mfa/enable`, `/auth/mfa/disable`;
+  `POST /users/{id}/mfa/reset` (admins, not their own); `PATCH /tenant-controls` accepts
+  `require_mfa`. Sessions carry `amr`; errors `401 mfa_session_required`, `403
+  mfa_enrollment_required`, `429 mfa_locked`
 - `GET /monitoring/services`, `POST /monitoring/runtime-lab`, `GET /monitoring/alerts`,
   `POST /monitoring/alerts/{alertId}/acknowledge`
 - `GET /workloads/{workloadId}/monitoring?window=1h|6h|24h|7d`,

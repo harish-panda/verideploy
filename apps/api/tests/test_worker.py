@@ -123,7 +123,7 @@ def test_system_status_is_for_super_admins(client, headers, release, worker_disp
     )
     status = client.get("/api/v1/system/status", headers=PLATFORM_HEADERS).json()
     assert status["database"]["up_to_date"] is True
-    assert status["database"]["revision"] == "0013_worker_and_heartbeats"
+    assert status["database"]["revision"] == "0014_two_step_sign_in"
     assert status["jobs"]["dispatch"] == "worker"
     assert status["jobs"]["queued"] == 1 and status["jobs"]["oldest_queued_seconds"] >= 0
     assert status["audit"]["unsealed_events"] == 0

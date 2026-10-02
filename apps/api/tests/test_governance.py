@@ -318,10 +318,11 @@ def test_compliance_report_reflects_the_latest_decisions(client, headers, evalua
     cra = report(client, headers, framework="eu-cra")
     statuses = {control["id"]: control["status"] for control in cra["controls"]}
     assert statuses["I.1.2(a)"] == "failing"
-    # Application workloads have no agent rules, so agent-only controls have no evidence.
-    assert statuses["I.1.2(l)"] == "no_evidence"
+    # Application workloads have no agent rules, but the verified audit chain still records
+    # internal activity (ADR 0032).
+    assert statuses["I.1.2(l)"] == "met"
     soc2 = report(client, headers, framework="soc2")
-    assert sum(soc2["counts"].values()) == len(soc2["controls"]) == 4
+    assert sum(soc2["counts"].values()) == len(soc2["controls"]) == 6
     assert client.get("/api/v1/compliance/report?framework=iso", headers=headers).status_code == 422
 
 

@@ -55,3 +55,6 @@ secrets:
     bootstrap-admin-password: ""
     # The MCP server's client secret for token exchange (ADR 0030).
     mcp-client-secret: ""
+    # 32 random bytes, URL-safe base64, for TOTP secrets at rest (ADR 0033):
+    # python -c "import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
+    mfa-encryption-key: ""

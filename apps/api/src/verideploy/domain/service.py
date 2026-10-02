@@ -340,13 +340,25 @@ def authenticate(session: Session, data: LoginRequest) -> dict:
         session.commit()
         raise HTTPException(status.HTTP_403_FORBIDDEN, {"code": blocked[0], "message": blocked[1]})
 
+    if user.mfa_enabled_at is not None:
+        # The password was right; the session waits for the second step (ADR 0033).
+        from verideploy.domain import mfa
+
+        audit(session, identity, "auth.mfa_challenged", user)
+        session.commit()
+        return mfa.challenge(tenant, user)
     user.last_login_at = now()
     audit(session, identity, "auth.login", user, {"role": user.role})
     session.commit()
-    return issue_session(tenant, user)
+    controls = session.scalar(select(TenantControls).where(TenantControls.tenant_id == tenant.id))
+    return {
+        **issue_session(tenant, user),
+        "mfa_enrollment_required": bool(controls and controls.require_mfa),
+    }
 
 
-def issue_session(tenant: Tenant, user: User) -> dict:
+def issue_session(tenant: Tenant, user: User, *, amr: tuple[str, ...] = ("pwd",)) -> dict:
+    """A one-hour API session; ``amr`` records whether the second step was proved (RFC 8176)."""
     settings = get_settings()
     token, expires_at = sign_hs256_token(
         subject=user.email,
@@ -355,6 +367,7 @@ def issue_session(tenant: Tenant, user: User) -> dict:
         secret=settings.oidc_hs256_secret,
         issuer=settings.oidc_issuer,
         audience=settings.oidc_audience,
+        extra_claims={"amr": list(amr)},
     )
     return {
         "access_token": token,
@@ -478,6 +491,21 @@ def update_tenant_controls(
     data: TenantControlsUpdate,
 ) -> TenantControls:
     controls = get_tenant_controls(session, identity)
+    if data.require_mfa and not controls.require_mfa:
+        # An admin who turned this on without using it would lock themselves into enrollment.
+        admin = session.scalar(
+            select(User).where(
+                User.tenant_id == identity.tenant_id, User.email == identity.actor_id
+            )
+        )
+        if admin is not None and admin.mfa_enabled_at is None:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                {
+                    "code": "mfa_required_first",
+                    "message": "Turn on two-step sign-in for your own account first.",
+                },
+            )
     for field, value in data.model_dump(exclude_none=True).items():
         setattr(controls, field, value)
     controls.updated_by = identity.actor_id

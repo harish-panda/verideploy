@@ -27,6 +27,8 @@ test('runs promoted, aborted, and blocked releases through the real control plan
 
   await signIn(`e2e-lab-${suffix}`, 'harish@verideploy.test', 'live-e2e-password')
   await expect(page.getByRole('heading', { name: 'Welcome back, Harish' })).toBeVisible()
+  // Decline the first-visit tour offer so it does not cover the evidence screenshots.
+  await page.getByRole('region', { name: 'Product tour' }).getByRole('button', { name: 'Not now' }).click()
 
   const runScenario = async (name: string) => {
     await page.getByRole('button', { name: 'Run demo' }).click()

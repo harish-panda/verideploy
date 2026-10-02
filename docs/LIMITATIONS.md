@@ -16,6 +16,15 @@ The API validates signed, OIDC-compatible bearer claims, but the demonstration d
 run an external identity provider. Production use would require issuer discovery, key
 rotation, group mapping, revocation behavior and administrative recovery procedures.
 
+**Two-step sign-in is TOTP only** (ADR 0033): authenticator-app codes plus single-use
+recovery codes, optional per member or required for the whole organization. It does not
+offer WebAuthn or passkeys, which resist phishing, and a TOTP code can be phished in real
+time. Secrets are sealed with one `VERIDEPLOY_MFA_ENCRYPTION_KEY`, and there is no key
+rotation yet: changing the key makes every enrollment unreadable, so admins would have to reset
+them. A member who loses both phone and codes depends on an admin confirming who they are
+before resetting it. The password step itself still has no rate limiting, account lockout or
+password reset (see T15 in the threat model); only the second step locks after five wrong codes.
+
 ### Policy
 
 The verified policy engine uses deterministic Python rules. OPA and Rego remain a future
@@ -60,6 +69,59 @@ stay unsealed for up to one background interval. Admins can prune raw scan repor
 retention window, skipping legal holds; audit events are never deleted. The compliance report
 is an indicative mapping, not a certification.
 
+### Personal Data and GDPR
+
+The Compliance page does not map GDPR. GDPR governs how personal data is processed, not how
+software is released, and only Articles 25 (data protection by design) and 32 (security of
+processing) touch what VeriDeploy checks. The larger question is VeriDeploy's own handling of
+personal data, which a customer would assess before using it.
+
+**What it holds.**
+- Members: name, email, role, a scrypt password hash, who created the account, created and
+  last sign-in times.
+- People as actors: the member's email is the actor ID on everything they do. It appears in
+  audit events, release authors, approvals, team memberships, legal holds, alert
+  acknowledgements and settings changes.
+- Scan reports may contain names or emails of commit authors, depending on the producing tool.
+- The browser keeps the session token and the tour's "seen" flag in `localStorage`.
+
+**What it does not hold.** No IP addresses, user agents, location or device data, and no
+end-user data from the services being released. Monitoring stores only aggregate counts and
+latencies.
+
+**Where it lives.** In the organization's own row-scoped database (PostgreSQL row-level
+security). Self-hosted, the customer is the only controller. Offered as a service, VeriDeploy
+would be a processor and need a data processing agreement, a sub-processor list and a region
+choice; none of that exists.
+
+**How long it is kept.**
+- Raw scan reports are pruned after the evidence retention window (default 90 days), except
+  under legal hold.
+- Metric points are kept 7 days.
+- Members are deactivated, never deleted; there is no erasure endpoint.
+- Audit events are never deleted. The audit retention setting marks how far back reviews must
+  reach, not when events are removed.
+
+**The erasure conflict.** The audit chain hashes each event, including its actor ID. Erasing a
+person's email from sealed events would break verification for every later event, so a right
+to erasure request (Article 17) cannot be met by editing the audit trail. Article 17(3) can
+allow records needed for legal obligations or legal claims to be kept, but that is a legal
+judgement for the customer, not something the software can decide.
+
+**The design that resolves it** (future work):
+- Store an opaque, stable actor ID in events and the chain, and keep the ID-to-person mapping
+  in a separate table.
+- Erasure deletes or anonymises the mapping. The chain still verifies, and the events no
+  longer identify the person.
+- A variant is crypto-shredding: encrypt the identifying fields with a per-person key and
+  delete the key.
+
+**Also missing:**
+- a member erasure workflow
+- a data export for a person's own records (Article 15 and 20 requests)
+- records of processing activities (Article 30)
+- a breach notification procedure (Article 33's 72 hours)
+
 ### Availability and Scale
 
 The kind cluster has one control-plane node, and the retained proof profile runs one API
@@ -96,6 +158,11 @@ authentication optional and has no TLS termination, and injection screening is p
 - Add soak and chaos experiments, PostgreSQL failover and documented recovery objectives
   (a short load and worker-crash test exists in `docs/evidence/LOAD-TEST.md`).
 - Add cloud deployment through Terraform after local behavior remains reproducible.
+- Add WebAuthn and passkeys alongside TOTP, MFA key rotation by re-encryption, and rate limiting
+  on the password step; or delegate sign-in to an identity provider that enforces MFA.
+- Pseudonymise audit actors (opaque IDs in the hash chain with an erasable mapping) and add
+  member erasure and personal-data export, so GDPR requests can be met without breaking the
+  audit chain.
 - Move token signing to an external authorization server with asymmetric keys, and add TLS
   termination for the MCP server.
 

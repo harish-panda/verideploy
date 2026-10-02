@@ -9,7 +9,9 @@ This page separates the verified implementation from future production extension
 - **API:** Python 3.12, FastAPI, Pydantic
 - **Identity:** per-organization users with standard-library scrypt password hashes; a
   seeded super admin creates organizations; sign-in issues the local signed HS256 bearer token
-  with OIDC-compatible claims and six roles; no external provider
+  with OIDC-compatible claims and six roles; no external provider; optional or required
+  two-step sign-in with TOTP (RFC 6238) and recovery codes, secrets sealed with AES-GCM from the
+  `cryptography` package (ADR 0033); the portal draws the enrollment QR code with `uqr`
 - **MCP runtime:** official MCP Python SDK 2.2 with stateless Streamable HTTP
 - **Agent runtime:** bounded Python agent, MCP client, deterministic offline composer and optional Ollama adapter; read-only tool allowlist, injection screening and output guard (ADR 0030)
 - **MCP authorization:** audience-bound MCP tokens, RFC 8693 token exchange and the SDK's

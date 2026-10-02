@@ -98,6 +98,53 @@ class LoginResponse(BaseModel):
     actor_id: str
     display_name: str
     role: Role
+    # The organization requires two-step sign-in and this member has not set it up (ADR 0033).
+    mfa_enrollment_required: bool = False
+    # Present after the second step, so the portal can warn when few recovery codes are left.
+    recovery_codes_remaining: int | None = None
+
+
+class MfaChallengeRead(BaseModel):
+    """A correct password for a member who uses two-step sign-in; send a code next."""
+
+    mfa_required: Literal[True] = True
+    mfa_token: str
+    expires_at: int
+
+
+class MfaVerifyRequest(BaseModel):
+    mfa_token: str = Field(min_length=10, max_length=4000)
+    # A 6-digit code from the app, or a recovery code such as "abcde-fghjk".
+    code: str = Field(min_length=6, max_length=20)
+
+
+class MfaStatusRead(BaseModel):
+    enabled: bool
+    enabled_at: datetime | None
+    recovery_codes_remaining: int
+    required_by_organization: bool
+
+
+class MfaSetupRead(BaseModel):
+    secret: str
+    otpauth_uri: str
+    issuer: str
+    account: str
+
+
+class MfaCodeRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=20)
+
+
+class MfaEnableRead(BaseModel):
+    # Shown once; only their digests are stored.
+    recovery_codes: list[str]
+    session: LoginResponse
+
+
+class MfaDisableRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+    code: str = Field(min_length=6, max_length=20)
 
 
 class UserCreate(BaseModel):
@@ -114,6 +161,7 @@ class UserRead(ORMModel):
     display_name: str
     role: Role
     is_active: bool
+    mfa_enabled: bool = False
     created_by: str | None
     created_at: datetime
     last_login_at: datetime | None
@@ -147,6 +195,7 @@ class TenantControlsUpdate(BaseModel):
     evidence_retention_days: int | None = Field(default=None, ge=7, le=3650)
     audit_retention_days: int | None = Field(default=None, ge=30, le=3650)
     require_team_ownership: bool | None = None
+    require_mfa: bool | None = None
 
 
 class TenantControlsRead(ORMModel):
@@ -157,6 +206,7 @@ class TenantControlsRead(ORMModel):
     evidence_retention_days: int
     audit_retention_days: int
     require_team_ownership: bool
+    require_mfa: bool
     updated_by: str | None
     updated_at: datetime
 
@@ -881,7 +931,9 @@ class RetentionApplyRead(BaseModel):
     evidence_cutoff: datetime
 
 
-ComplianceFramework = Literal["nist-ssdf", "soc2", "eu-cra"]
+ComplianceFramework = Literal[
+    "nist-ssdf", "soc2", "iso-27001", "pci-dss", "hipaa", "eu-cra", "ai-governance"
+]
 
 
 class ComplianceFindingRead(BaseModel):
@@ -895,10 +947,20 @@ class ComplianceFindingRead(BaseModel):
     remediation: str | None
 
 
+class ComplianceCheckRead(BaseModel):
+    """A platform check: evidence from how the organization runs VeriDeploy (ADR 0032)."""
+
+    id: str
+    title: str
+    status: Literal["met", "at_risk", "failing", "no_evidence"]
+    detail: str
+
+
 class ComplianceControlRead(BaseModel):
     id: str
     title: str
     rules: list[str]
+    checks: list[ComplianceCheckRead]
     status: Literal["met", "at_risk", "failing", "no_evidence"]
     findings: list[ComplianceFindingRead]
 
@@ -906,9 +968,12 @@ class ComplianceControlRead(BaseModel):
 class ComplianceReportRead(BaseModel):
     framework: ComplianceFramework
     framework_name: str
+    scope: str
+    note: str | None
     services_evaluated: int
     counts: dict[str, int]
     controls: list[ComplianceControlRead]
+    platform_checks: list[ComplianceCheckRead]
     disclaimer: str
 
 

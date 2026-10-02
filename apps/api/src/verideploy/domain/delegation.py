@@ -37,7 +37,8 @@ def issue_mcp_token(session: Session, identity: RequestIdentity) -> dict:
         issuer=settings.oidc_issuer,
         audience=settings.mcp_audience,
         expires_in=settings.mcp_token_ttl_seconds,
-        extra_claims={"scope": scope, "azp": "verideploy-portal"},
+        # How the user signed in travels with the delegation, so two-step sign-in still applies.
+        extra_claims={"scope": scope, "azp": "verideploy-portal", "amr": list(identity.amr)},
     )
     service.audit(session, identity, "auth.mcp_token_issued", tenant, {"scope": scope})
     session.commit()
@@ -88,9 +89,13 @@ def exchange_token(
                 400, "invalid_scope", "The requested scope exceeds the subject token."
             )
         granted = requested
-    identity = RequestIdentity(tenant_id=claims.tenant_id, actor_id=claims.subject, role="viewer")
-    # A suspended organization or a deactivated user loses delegated access at once too.
-    assert_identity_active(session, identity)
+    amr = tuple(claims.claims.get("amr") or ("pwd",))
+    identity = RequestIdentity(
+        tenant_id=claims.tenant_id, actor_id=claims.subject, role="viewer", amr=amr
+    )
+    # A suspended organization, a deactivated user or a missing second step loses delegated
+    # access at once too.
+    assert_identity_active(session, identity, bearer=True)
     subject_expiry = int(claims.claims.get("exp", 0))
     lifetime = max(1, min(settings.mcp_token_ttl_seconds, subject_expiry - int(time.time())))
     scope = " ".join(sorted(granted))
@@ -102,7 +107,12 @@ def exchange_token(
         issuer=settings.oidc_issuer,
         audience=settings.oidc_audience,
         expires_in=lifetime,
-        extra_claims={"scope": scope, "azp": client_id, "act": {"sub": client_id}},
+        extra_claims={
+            "scope": scope,
+            "azp": client_id,
+            "act": {"sub": client_id},
+            "amr": list(amr),
+        },
     )
     tenant = service.assert_tenant(session, identity)
     service.audit(

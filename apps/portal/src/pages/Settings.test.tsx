@@ -30,7 +30,7 @@ describe('Team ownership setting', () => {
       }
       return byPath(_input, controls)
     })
-    render(<SettingsPage context={admin} />)
+    render(<SettingsPage context={admin} onSessionChange={() => {}} />)
     const toggle = await screen.findByRole('switch', { name: 'Require team ownership' })
     expect(toggle).toHaveAttribute('aria-checked', 'false')
     await userEvent.click(toggle)
@@ -44,7 +44,7 @@ describe('Team ownership setting', () => {
 
   it('shows the policy read-only to developers', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => byPath(input, controls))
-    render(<SettingsPage context={{ ...admin, role: 'developer' }} />)
+    render(<SettingsPage context={{ ...admin, role: 'developer' }} onSessionChange={() => {}} />)
     expect(await screen.findByText('Shared projects are allowed')).toBeVisible()
     expect(screen.queryByRole('switch')).toBeNull()
     expect(screen.getByText('Optional')).toBeVisible()
@@ -62,7 +62,7 @@ describe('Team ownership setting', () => {
       }
       return byPath(input, controls)
     })
-    render(<SettingsPage context={admin} />)
+    render(<SettingsPage context={admin} onSessionChange={() => {}} />)
     await userEvent.click(await screen.findByRole('button', { name: 'Apply retention' }))
     const dialog = screen.getByRole('dialog', { name: 'Prune 3 old scan reports?' })
     expect(within(dialog).getByRole('list', { name: 'What will happen' })).toHaveTextContent('1 report on legal hold will be kept.')

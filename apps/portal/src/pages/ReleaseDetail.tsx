@@ -1,14 +1,17 @@
-import { Activity, ArrowLeft, Download, Fingerprint, GitCompare, Gavel, ListChecks, LoaderCircle, Rocket, SearchX, ShieldCheck, ShieldX, XCircle } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Activity, ArrowLeft, Download, Fingerprint, GitCompare, Gavel, ListChecks, LoaderCircle, Play, Rocket, SearchX, ShieldCheck, ShieldX, XCircle } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { ApiError, downloadEvidenceBundle, getRelease, setLegalHold } from '../api'
 import { DecisionPanel } from '../components/DecisionPanel'
+import { DeployDialog, RolloutActionButton, RolloutActionDialog, StartRolloutDialog } from '../components/DeliveryActions'
 import { DeliveryPanel } from '../components/DeliveryPanel'
 import { EvidenceGrid } from '../components/EvidenceGrid'
 import { StatusBadge } from '../components/StatusBadge'
 import { CopyButton, EmptyState, Modal, PageHeader, SkeletonRows, Timestamp } from '../components/ui'
 import { WorkloadProfilePanel } from '../components/WorkloadProfilePanel'
 import { shortDigest } from '../format'
-import { canManageMembers } from '../roles'
+import { rolloutChoices } from '../delivery'
+import type { RolloutChoice } from '../delivery'
+import { canApproveRollouts, canDeploy, canManageMembers } from '../roles'
 import { href } from '../router'
 import type { ReleaseDetail, TenantContext } from '../types'
 
@@ -19,6 +22,19 @@ export function ReleaseDetailPage({ context, id, version, onUnauthorized }: { co
   const [holding, setHolding] = useState(false)
   const [notice, setNotice] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null)
   const [downloading, setDownloading] = useState(false)
+  const [dialog, setDialog] = useState<null | { kind: 'deploy' } | { kind: 'rollout' } | { kind: 'action'; choice: RolloutChoice }>(null)
+
+  // After a delivery action, show its outcome and the release as the server now has it.
+  const finish = useCallback(async (message: string) => {
+    setDialog(null)
+    setNotice({ tone: 'success', text: message })
+    try {
+      const release = await getRelease(context, id)
+      setState({ status: 'ready', release })
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 401) return onUnauthorized()
+    }
+  }, [context, id, onUnauthorized])
 
   useEffect(() => {
     let active = true
@@ -69,6 +85,29 @@ export function ReleaseDetailPage({ context, id, version, onUnauthorized }: { co
     }
   }
   const deployment = release.deployments.at(0)
+  const rollout = release.rollouts.at(0)
+  const deployer = canDeploy(context.role)
+  const ownRelease = release.created_by === context.actor
+  const verified = deployment?.sync_status === 'synced' && deployment.health_status === 'healthy'
+  const deliveryActions = !deployment
+    ? deployer && release.state === 'approved'
+      ? <button type="button" className="button button--primary" onClick={() => setDialog({ kind: 'deploy' })}><Rocket /> Deploy</button>
+      : null
+    : <>
+        {deployer && !rollout && deployment.strategy !== 'rolling' && (
+          verified
+            ? <button type="button" className="button button--primary" onClick={() => setDialog({ kind: 'rollout' })}><Play /> Start rollout</button>
+            : <p className="muted small">Start the {deployment.strategy.replace('_', '-')} rollout here once Argo CD has synced the deployment and it is verified healthy.</p>
+        )}
+        {rollout?.state === 'awaiting_approval' && canApproveRollouts(context.role) && (
+          ownRelease
+            ? <p className="muted small">You submitted this release, so someone else must approve its promotion.</p>
+            : <RolloutActionButton choice="approve" onClick={() => setDialog({ kind: 'action', choice: 'approve' })} />
+        )}
+        {deployer && rollout && rolloutChoices(rollout).map((choice) => (
+          <RolloutActionButton key={choice} choice={choice} onClick={() => setDialog({ kind: 'action', choice })} />
+        ))}
+      </>
   return (
     <>
       <PageHeader
@@ -110,9 +149,12 @@ export function ReleaseDetailPage({ context, id, version, onUnauthorized }: { co
             </div>
           </section>
           <WorkloadProfilePanel workload={release.workload} />
-          <DeliveryPanel deployment={deployment} rollout={release.rollouts.at(0)} />
+          <DeliveryPanel deployment={deployment} rollout={rollout} ready={release.state === 'approved'} actions={deliveryActions} />
         </aside>
       </div>
+      {dialog?.kind === 'deploy' && <DeployDialog context={context} release={release} onClose={() => setDialog(null)} onDone={(message) => void finish(message)} />}
+      {dialog?.kind === 'rollout' && deployment && <StartRolloutDialog context={context} release={release} deployment={deployment} onClose={() => setDialog(null)} onDone={(message) => void finish(message)} />}
+      {dialog?.kind === 'action' && rollout && <RolloutActionDialog context={context} rollout={rollout} choice={dialog.choice} onClose={() => setDialog(null)} onDone={(message) => void finish(message)} />}
       {holding && (
         <LegalHoldDialog
           context={context}

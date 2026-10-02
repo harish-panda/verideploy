@@ -22,6 +22,14 @@ export const canManageMembers = (role?: PortalRole) =>
 
 export const canManageOrganizations = (role?: PortalRole) => role === 'platform_admin'
 
+/** Who may register services, deploy approved releases and steer rollouts (the API's registry and deployment writers). */
+export const canDeploy = (role?: PortalRole) =>
+  role === 'platform_admin' || role === 'tenant_admin' || role === 'developer'
+
+/** Who may approve a rollout to full traffic; never the release's own author. */
+export const canApproveRollouts = (role?: PortalRole) =>
+  role === 'platform_admin' || role === 'tenant_admin' || role === 'approver'
+
 export const TEAM_ROLE_LABELS: Record<TeamRole, string> = {
   maintainer: 'Maintainer',
   member: 'Member',

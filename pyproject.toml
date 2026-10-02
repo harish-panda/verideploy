@@ -9,6 +9,8 @@ description = "Evidence-driven DevSecOps release safety control plane"
 requires-python = ">=3.12"
 dependencies = [
   "alembic>=1.14,<2",
+  # AES-GCM for TOTP secrets at rest (ADR 0033).
+  "cryptography>=44,<51",
   "fastapi>=0.115,<1",
   "httpx>=0.28,<1",
   "mcp>=2.2,<3",

@@ -7,6 +7,8 @@ DEFAULT_HS256_SECRET = "local-development-secret-change-me"
 DEFAULT_BOOTSTRAP_PASSWORD = "VeriDeploy@Admin2026"
 # Development-only client secret the MCP server uses for token exchange.
 DEFAULT_MCP_CLIENT_SECRET = "local-mcp-client-secret-change-me"
+# 32 bytes, URL-safe base64. Encrypts TOTP secrets at rest (ADR 0033); development only.
+DEFAULT_MFA_ENCRYPTION_KEY = "bG9jYWwtbWZhLWtleS1kZXZlbG9wbWVudC1vbmx5ISE="
 
 
 class Settings(BaseSettings):
@@ -54,6 +56,11 @@ class Settings(BaseSettings):
     mcp_token_ttl_seconds: int = 300
     mcp_client_id: str = "verideploy-mcp-server"
     mcp_client_secret: str = DEFAULT_MCP_CLIENT_SECRET
+    # Two-step sign-in (ADR 0033). The challenge token only proves the password step.
+    mfa_encryption_key: str = DEFAULT_MFA_ENCRYPTION_KEY
+    mfa_challenge_audience: str = "verideploy-mfa"
+    mfa_challenge_ttl_seconds: int = 300
+    mfa_issuer_name: str = "VeriDeploy"
     # "required" makes the MCP server refuse every unauthenticated request; "off" keeps the
     # local demonstration's public snapshot tools open while live-data tools still need a token.
     mcp_auth: str = "off"
@@ -97,6 +104,14 @@ class Settings(BaseSettings):
         ):
             raise RuntimeError(
                 "VERIDEPLOY_MCP_CLIENT_SECRET must be changed when "
+                "VERIDEPLOY_ENVIRONMENT is not 'development'"
+            )
+        if (
+            self.environment != "development"
+            and self.mfa_encryption_key == DEFAULT_MFA_ENCRYPTION_KEY
+        ):
+            raise RuntimeError(
+                "VERIDEPLOY_MFA_ENCRYPTION_KEY must be changed when "
                 "VERIDEPLOY_ENVIRONMENT is not 'development'"
             )
 

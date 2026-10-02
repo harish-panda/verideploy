@@ -110,6 +110,8 @@ npm run lint
 npm run test
 npm run build
 npm run test:e2e  # Playwright
+# Live specs: ./deploy/scripts/e2e-stack.sh (disposable DB), then
+# VERIDEPLOY_LIVE_E2E=1 VERIDEPLOY_E2E_BASE_URL=http://127.0.0.1:5199 npx playwright test e2e/admin-capabilities.spec.ts
 ```
 
 To point the dev portal at the API running in kind:
@@ -227,6 +229,10 @@ activity, inbox count); Releases and Audit log fetch their own server pages
 (`domain/queries.py`, `X-Total-Count`), and renders the shell (sidebar, top bar,
 `components/Shell.tsx` scenario/account menus and toasts) around `pages/*`. `api.ts` is the
 single API client boundary and sends `Authorization: Bearer` from the stored `TenantContext`.
+Delivery controls (ADR 0031): `delivery.ts` mirrors the API's rollout transitions and
+`serviceProfile.ts` mirrors `evaluate_workload_profile`; change them with the server rules.
+The portal never creates releases or uploads evidence (CI does), and never marks a deployment
+synced or verified (Argo CD does).
 The guided tour (`tour.ts`, `components/Tour.tsx`) points at `data-tour` attributes on the shell;
 keep them when changing the sidebar or top bar (`docs/ux/DESIGN-SYSTEM.md`, Guided Tour).
 Shared primitives live in `components/ui.tsx`; formatting in `format.ts` — use
@@ -240,6 +246,16 @@ file with more than one `render` must call `cleanup()` in its own `afterEach`. B
 calling portal UI work done, check `docs/ux/FRONTEND-QUALITY-STANDARD.md` — async views need
 loading/empty/partial/stale/error/success states, and destructive/approval/promotion/rollback
 actions need consequence-aware confirmation.
+
+### Two-step sign-in (ADR 0033)
+
+TOTP in `security/totp.py`, AES-GCM sealing in `security/secret_box.py`, flows in
+`domain/mfa.py`. Sessions carry `amr`; `api/dependencies.assert_identity_active(...,
+bearer=True)` refuses password-only sessions for enrolled members and, when
+`tenant_controls.require_mfa` is on, limits unenrolled members to `MFA_ENROLLMENT_PATHS`. Keep
+`amr` flowing through any new token you issue (MCP tokens and exchanges already do). Enabling
+returns a new session because the old one stops working; the portal must swap it at once.
+Tests compute codes with `totp.code_at(secret, totp.current_step() + offset)`.
 
 ### MCP authorization and agent safety (ADR 0030)
 
@@ -258,7 +274,9 @@ Audit events are written unsealed and sealed into a per-organization hash chain 
 tests) and before every verify or export. The hash formula in `security/audit_chain.py` is
 frozen at version 1: never change what it hashes without a new version. Retention prunes raw
 reports but must keep the payload keys `domain/policy.py` reads. Legal-hold fields stay off
-`ReleaseRead` so evidence-bundle hashes are stable.
+`ReleaseRead` so evidence-bundle hashes are stable. Compliance controls combine rule results
+with `domain/platform_checks.py` (ADR 0032); use `governance.check_chain` there, never
+`verify_chain`, so viewing a report writes no audit event.
 
 ### Service monitoring (ADR 0026)
 

@@ -392,10 +392,18 @@
 
 ## Next Authorized Work
 
-The post-freeze roadmap is complete (phases A, B, C, E, F and monitoring). Before the final
-submission: regenerate the proof run (`deploy/scripts/final-proof.sh`) and
-`docs/evidence/FINAL-VERIFICATION.md` against the new build, refresh retained screenshots, and
-complete the student learning sign-offs for the new modules. The portal has a role-aware guided tour
+The post-freeze roadmap is complete (phases A, B, C, E, F and monitoring). The proof run was
+regenerated on 2026-10-02 against the new build: all seven gates and 17 live browser tests
+passed on the kind cluster, and the retained screenshots were refreshed
+(`docs/evidence/FINAL-VERIFICATION.md`). Remaining before submission: commit and push the
+tested tree (then record its commit in that file), and complete the student learning
+sign-offs for the new modules. A live admin end-to-end spec (`apps/portal/e2e/admin-capabilities.spec.ts`, 11 passing) runs
+against a disposable stack (`deploy/scripts/e2e-stack.sh`). It found that the portal could not
+register services, deploy releases or control rollouts; ADR 0031 adds those screens, and the
+same spec now proves them. Two-step sign-in (TOTP and recovery codes, optional or required per organization) is in
+ADR 0033. The Compliance page covers NIST SSDF, SOC 2, ISO 27001, PCI DSS, HIPAA, EU CRA and an AI
+governance view, backed by platform checks (ADR 0032), including real MFA enrollment; VeriDeploy's own GDPR
+position is in `docs/LIMITATIONS.md`. The portal has a role-aware guided tour
 (help button or account menu; `docs/ux/DESIGN-SYSTEM.md`). A full demo company for the
 presentation is seeded by `deploy/scripts/seed_demo_company.py`
 (`docs/operations/DEMO-COMPANY.md`). Phase D was replaced by the monitoring phase.

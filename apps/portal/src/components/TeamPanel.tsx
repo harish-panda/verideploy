@@ -1,7 +1,7 @@
-import { CheckCircle2, LoaderCircle, TriangleAlert, UserCheck, UserCog, UserPlus, Users, UserX, XCircle } from 'lucide-react'
+import { CheckCircle2, LoaderCircle, Smartphone, SmartphoneNfc, TriangleAlert, UserCheck, UserCog, UserPlus, Users, UserX, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ApiError, createUser, listUsers, updateUser } from '../api'
+import { ApiError, createUser, listUsers, resetMemberMfa, updateUser } from '../api'
 import { initials } from '../format'
 import { MEMBER_ROLES, ROLE_LABELS } from '../roles'
 import type { MemberRole, PortalUser, TenantContext } from '../types'
@@ -14,6 +14,7 @@ export function TeamPanel({ context }: { context: TenantContext }) {
   const [added, setAdded] = useState<string | null>(null)
   const [changingRole, setChangingRole] = useState<PortalUser | null>(null)
   const [toggling, setToggling] = useState<PortalUser | null>(null)
+  const [resetting, setResetting] = useState<PortalUser | null>(null)
 
   const load = useCallback(async () => {
     setLoadError(null)
@@ -68,7 +69,7 @@ export function TeamPanel({ context }: { context: TenantContext }) {
         ) : (
           <div className="table-wrap">
             <table className="data-table" aria-label="Organization members">
-              <thead><tr><th scope="col">Member</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col" className="hide-sm">Added by</th><th scope="col" className="hide-sm">Last sign-in</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
+              <thead><tr><th scope="col">Member</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col" className="hide-sm">Two-step</th><th scope="col" className="hide-sm">Added by</th><th scope="col" className="hide-sm">Last sign-in</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
               <tbody>
                 {members.map((member) => (
                   <tr key={member.id} className={member.is_active ? undefined : 'row--muted'}>
@@ -80,12 +81,14 @@ export function TeamPanel({ context }: { context: TenantContext }) {
                     </td>
                     <td><span className={`pill ${member.role === 'tenant_admin' ? 'pill--brand' : 'pill--neutral'}`}>{ROLE_LABELS[member.role]}</span></td>
                     <td>{member.is_active ? <span className="pill pill--success">Active</span> : <span className="pill pill--danger">Deactivated</span>}</td>
+                    <td className="hide-sm">{member.mfa_enabled ? <span className="pill pill--success"><Smartphone aria-hidden="true" /> On</span> : <span className="pill pill--neutral">Off</span>}</td>
                     <td className="muted hide-sm">{member.created_by ?? '—'}</td>
                     <td className="muted nowrap hide-sm">{member.last_login_at ? <Timestamp value={member.last_login_at} /> : 'Never signed in'}</td>
                     <td className="cell-actions">
                       {editable(member) && (
                         <span className="row-actions">
                           <button type="button" className="icon-button icon-button--sm" onClick={() => { setAdded(null); setChangingRole(member) }} aria-label={`Change role of ${member.display_name}`} title="Change role"><UserCog /></button>
+                          {member.mfa_enabled && <button type="button" className="icon-button icon-button--sm" onClick={() => { setAdded(null); setResetting(member) }} aria-label={`Reset two-step sign-in for ${member.display_name}`} title="Reset two-step sign-in"><SmartphoneNfc /></button>}
                           <button type="button" className="icon-button icon-button--sm" onClick={() => { setAdded(null); setToggling(member) }} aria-label={`${member.is_active ? 'Deactivate' : 'Reactivate'} ${member.display_name}`} title={member.is_active ? 'Deactivate' : 'Reactivate'}>{member.is_active ? <UserX /> : <UserCheck />}</button>
                         </span>
                       )}
@@ -104,6 +107,24 @@ export function TeamPanel({ context }: { context: TenantContext }) {
           member={changingRole}
           onClose={() => setChangingRole(null)}
           onSaved={(member) => { setChangingRole(null); replace(member, `${member.display_name} is now ${ROLE_LABELS[member.role]}.`) }}
+        />
+      )}
+      {resetting && (
+        <ConfirmDialog
+          title={`Reset two-step sign-in for ${resetting.display_name}?`}
+          consequences={[
+            'Their authenticator app and recovery codes stop working at once.',
+            'They sign in with their password and set two-step sign-in up again; if your organization requires it, they must do so before anything else.',
+            'Only do this after confirming who is asking, for example by a call: a reset is how an attacker with a stolen password would get in.',
+          ]}
+          confirmLabel="Reset two-step sign-in"
+          tone="danger"
+          onClose={() => setResetting(null)}
+          onConfirm={async () => {
+            const member = await resetMemberMfa(context, resetting.id)
+            setResetting(null)
+            replace(member, `${member.display_name} can set up two-step sign-in again.`)
+          }}
         />
       )}
       {toggling && (

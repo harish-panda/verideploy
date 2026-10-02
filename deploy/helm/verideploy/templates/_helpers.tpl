@@ -23,6 +23,8 @@ helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
   valueFrom: { secretKeyRef: { name: {{ include "verideploy.secretName" . }}, key: bootstrap-admin-password } }
 - name: VERIDEPLOY_MCP_CLIENT_SECRET
   valueFrom: { secretKeyRef: { name: {{ include "verideploy.secretName" . }}, key: mcp-client-secret } }
+- name: VERIDEPLOY_MFA_ENCRYPTION_KEY
+  valueFrom: { secretKeyRef: { name: {{ include "verideploy.secretName" . }}, key: mfa-encryption-key } }
 - name: VERIDEPLOY_JOB_DISPATCH
   value: worker
 - name: VERIDEPLOY_JOB_TIMEOUT_SECONDS

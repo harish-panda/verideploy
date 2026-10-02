@@ -102,8 +102,11 @@ def _seal_now(session: Session, identity: RequestIdentity) -> None:
         session.rollback()
 
 
-def verify_chain(session: Session, identity: RequestIdentity) -> dict:
-    """Seal pending events, then recompute every hash and link in the organization's chain."""
+def check_chain(session: Session, identity: RequestIdentity) -> dict:
+    """Seal pending events, then recompute every hash and link in the organization's chain.
+
+    Unlike verify_chain this records nothing, so compliance reports can use it on every view.
+    """
     service.assert_tenant(session, identity)
     _seal_now(session, identity)
     bind_tenant(session, identity.tenant_id)
@@ -140,14 +143,22 @@ def verify_chain(session: Session, identity: RequestIdentity) -> dict:
         "head_hash": head_hash,
         "checked_at": now(),
         "problems": problems[:20],
+        "problem_count": len(problems),
     }
+    return result
+
+
+def verify_chain(session: Session, identity: RequestIdentity) -> dict:
+    """Check the chain on request and record that someone verified it."""
+    result = check_chain(session, identity)
+    problems = result.pop("problem_count")
     tenant = service.assert_tenant(session, identity)
     service.audit(
         session,
         identity,
         "audit.verified",
         tenant,
-        {"valid": result["valid"], "sealed_events": len(events), "problems": len(problems)},
+        {"valid": result["valid"], "sealed_events": result["sealed_events"], "problems": problems},
         outcome="success" if result["valid"] else "failure",
     )
     session.commit()

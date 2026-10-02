@@ -22,6 +22,7 @@ from verideploy.domain import (
     compliance,
     delegation,
     governance,
+    mfa,
     monitoring,
     queries,
     service,
@@ -63,6 +64,13 @@ from verideploy.schemas import (
     McpTokenRead,
     MetricBatchCreate,
     MetricIngestRead,
+    MfaChallengeRead,
+    MfaCodeRequest,
+    MfaDisableRequest,
+    MfaEnableRead,
+    MfaSetupRead,
+    MfaStatusRead,
+    MfaVerifyRequest,
     MonitorAlertRead,
     MonitoringWindow,
     MonitorTargetRead,
@@ -157,10 +165,38 @@ PlatformAdminIdentity = Annotated[
 ]
 
 
-@router.post("/auth/login", response_model=LoginResponse)
+@router.post("/auth/login", response_model=LoginResponse | MfaChallengeRead)
 def login(data: LoginRequest, session: DB):
-    """Exchange a tenant slug, email and password for a signed session token."""
+    """Exchange a tenant slug, email and password for a session, or for a two-step challenge."""
     return service.authenticate(session, data)
+
+
+@router.post("/auth/mfa/verify", response_model=LoginResponse)
+def verify_mfa(data: MfaVerifyRequest, session: DB):
+    """Complete a two-step sign-in with an app code or a recovery code (ADR 0033)."""
+    return mfa.complete_sign_in(session, data.mfa_token, data.code)
+
+
+@router.get("/auth/mfa", response_model=MfaStatusRead)
+def mfa_status(session: DB, identity: ReaderIdentity):
+    return mfa.status_of(session, identity)
+
+
+@router.post("/auth/mfa/setup", response_model=MfaSetupRead)
+def mfa_setup(session: DB, identity: ReaderIdentity):
+    """A new secret to add to an authenticator app; nothing changes until a code confirms it."""
+    return mfa.start_setup(session, identity)
+
+
+@router.post("/auth/mfa/enable", response_model=MfaEnableRead)
+def mfa_enable(data: MfaCodeRequest, session: DB, identity: ReaderIdentity):
+    """Confirm the app with one code; returns recovery codes, once, and a two-step session."""
+    return mfa.enable(session, identity, data.code)
+
+
+@router.post("/auth/mfa/disable", status_code=status.HTTP_204_NO_CONTENT)
+def mfa_disable(data: MfaDisableRequest, session: DB, identity: ReaderIdentity):
+    mfa.disable(session, identity, data.password, data.code)
 
 
 @router.post("/auth/password", status_code=status.HTTP_204_NO_CONTENT)
@@ -208,6 +244,12 @@ def create_user(data: UserCreate, session: DB, identity: TenantAdminIdentity):
 def user_directory(session: DB, identity: ReaderIdentity):
     """Names and roles of the organization's members, without admin-only account details."""
     return service.list_users(session, identity)
+
+
+@router.post("/users/{user_id}/mfa/reset", response_model=UserRead)
+def reset_member_mfa(user_id: str, session: DB, identity: TenantAdminIdentity):
+    """Clear a member's two-step sign-in so they can set it up again (lost phone)."""
+    return mfa.reset_for_member(session, identity, user_id)
 
 
 @router.patch("/users/{user_id}", response_model=UserRead)

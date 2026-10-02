@@ -54,6 +54,11 @@ spec:
                 secretKeyRef:
                   name: verideploy-secrets
                   key: mcp-client-secret
+            - name: VERIDEPLOY_MFA_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: verideploy-secrets
+                  key: mfa-encryption-key
             - name: VERIDEPLOY_RUNTIME_API_URL
               value: http://verideploy-api:8000
           resources:

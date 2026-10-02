@@ -192,6 +192,8 @@ export interface TenantContext {
   token?: string
   role?: PortalRole
   expiresAt?: number
+  /** The organization requires two-step sign-in and this member must set it up first (ADR 0033). */
+  mfaEnrollmentRequired?: boolean
 }
 
 export interface LoginResponse {
@@ -204,6 +206,34 @@ export interface LoginResponse {
   actor_id: string
   display_name: string
   role: PortalRole
+  mfa_enrollment_required?: boolean
+  recovery_codes_remaining?: number | null
+}
+
+/** A correct password for a member who uses two-step sign-in; a code comes next. */
+export interface MfaChallenge {
+  mfa_required: true
+  mfa_token: string
+  expires_at: number
+}
+
+export interface MfaStatus {
+  enabled: boolean
+  enabled_at: string | null
+  recovery_codes_remaining: number
+  required_by_organization: boolean
+}
+
+export interface MfaSetup {
+  secret: string
+  otpauth_uri: string
+  issuer: string
+  account: string
+}
+
+export interface MfaEnabled {
+  recovery_codes: string[]
+  session: LoginResponse
 }
 
 export type OrganizationStatus = 'active' | 'suspended'
@@ -231,6 +261,7 @@ export interface PortalUser {
   display_name: string
   role: PortalRole
   is_active: boolean
+  mfa_enabled?: boolean
   created_by: string | null
   created_at: string
   last_login_at: string | null
@@ -253,7 +284,7 @@ export interface NewMember {
 }
 
 export interface ApiProblem {
-  detail?: string | { code?: string; message?: string } | { msg?: string }[]
+  detail?: string | { code?: string; message?: string; error?: string; error_description?: string } | { msg?: string; loc?: (string | number)[] }[]
 }
 
 export interface AgentHealth {
@@ -366,6 +397,7 @@ export interface TenantControls {
   evidence_retention_days: number
   audit_retention_days: number
   require_team_ownership: boolean
+  require_mfa?: boolean
   updated_by: string | null
   updated_at: string
 }
@@ -553,13 +585,22 @@ export interface RetentionPreview {
   audit_cutoff: string
 }
 
-export type ComplianceFramework = 'nist-ssdf' | 'soc2' | 'eu-cra'
+export type ComplianceFramework = 'nist-ssdf' | 'soc2' | 'iso-27001' | 'pci-dss' | 'hipaa' | 'eu-cra' | 'ai-governance'
 export type ControlStatus = 'met' | 'at_risk' | 'failing' | 'no_evidence'
+
+/** Evidence from how the organization runs VeriDeploy (ADR 0032). */
+export interface PlatformCheck {
+  id: string
+  title: string
+  status: ControlStatus
+  detail: string
+}
 
 export interface ComplianceControl {
   id: string
   title: string
   rules: string[]
+  checks: PlatformCheck[]
   status: ControlStatus
   findings: { workload_id: string; workload_name: string; team_name: string | null; release_id: string; rule_id: string; outcome: string; message: string; remediation: string | null }[]
 }
@@ -567,9 +608,12 @@ export interface ComplianceControl {
 export interface ComplianceReport {
   framework: ComplianceFramework
   framework_name: string
+  scope: string
+  note: string | null
   services_evaluated: number
   counts: Record<ControlStatus, number>
   controls: ComplianceControl[]
+  platform_checks: PlatformCheck[]
   disclaimer: string
 }
 

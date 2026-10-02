@@ -109,13 +109,28 @@ describe('Legal hold', () => {
 })
 
 const reportBody: ComplianceReport = {
-  framework: 'nist-ssdf', framework_name: 'NIST SSDF (SP 800-218)', services_evaluated: 2,
+  framework: 'nist-ssdf', framework_name: 'NIST SSDF (SP 800-218)', scope: 'All services', note: null, services_evaluated: 2,
   counts: { met: 4, at_risk: 0, failing: 1, no_evidence: 1 },
   disclaimer: 'An indicative mapping of VeriDeploy rule results to controls. It supports an assessment but is not a certification.',
   controls: [
-    { id: 'RV.1.1', title: 'Gather information on vulnerabilities', rules: ['vulnerabilities.*'], status: 'failing', findings: [{ workload_id: 'w-2', workload_name: 'Risky API', team_name: 'Payments', release_id: 'r-9', rule_id: 'vulnerabilities.no_critical', outcome: 'fail', message: 'Critical vulnerabilities: 2', remediation: 'Patch or replace affected dependencies.' }] },
-    { id: 'PS.3.2', title: 'Collect provenance data', rules: ['sbom.non_empty'], status: 'met', findings: [] },
+    { id: 'RV.1.1', title: 'Gather information on vulnerabilities', rules: ['vulnerabilities.*'], checks: [], status: 'failing', findings: [{ workload_id: 'w-2', workload_name: 'Risky API', team_name: 'Payments', release_id: 'r-9', rule_id: 'vulnerabilities.no_critical', outcome: 'fail', message: 'Critical vulnerabilities: 2', remediation: 'Patch or replace affected dependencies.' }] },
+    { id: 'PS.3.2', title: 'Collect provenance data', rules: ['sbom.non_empty'], checks: [], status: 'met', findings: [] },
   ],
+  platform_checks: [],
+}
+
+const mfa = { id: 'mfa', title: 'Sign-in uses multi-factor authentication', status: 'failing' as const, detail: 'Sign-in uses a password only; VeriDeploy does not offer multi-factor authentication yet.' }
+const chain = { id: 'audit_chain_intact', title: 'Audit trail is tamper-evident and verifies', status: 'met' as const, detail: '42 sealed events verified.' }
+const aiBody: ComplianceReport = {
+  framework: 'ai-governance', framework_name: 'EU AI Act and ISO/IEC 42001 (AI workloads)', scope: 'AI agents and MCP servers',
+  note: 'Articles 9 to 15 of the EU AI Act are mandatory for high-risk AI systems.', services_evaluated: 0,
+  counts: { met: 1, at_risk: 0, failing: 1, no_evidence: 0 },
+  disclaimer: 'An indicative mapping. It is not a certification.',
+  controls: [
+    { id: 'AI Act Art. 12', title: 'Record-keeping', rules: ['agentic.telemetry_enabled'], checks: [chain], status: 'met', findings: [] },
+    { id: '8.5', title: 'Secure authentication', rules: [], checks: [mfa], status: 'failing', findings: [] },
+  ],
+  platform_checks: [chain, mfa],
 }
 
 describe('Compliance page', () => {
@@ -140,6 +155,19 @@ describe('Compliance page', () => {
     expect(screen.getByRole('note')).toHaveTextContent('not a certification')
     await userEvent.click(screen.getByRole('button', { name: 'EU CRA' }))
     await waitFor(() => expect(requests.at(-1)).toBe('/api/v1/compliance/report?framework=eu-cra'))
+    for (const label of ['ISO 27001', 'PCI DSS', 'HIPAA', 'AI Act / ISO 42001']) expect(screen.getByRole('button', { name: label })).toBeVisible()
+  })
+
+  it('shows platform checks, failing gaps such as MFA and the AI view’s scope', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => json(String(input).includes('/teams') ? [] : aiBody))
+    render(<CompliancePage context={admin} onUnauthorized={() => {}} />)
+    const checks = await screen.findByRole('list', { name: 'Platform checks' })
+    expect(within(checks).getByText('Audit trail is tamper-evident and verifies').closest('li')).toHaveTextContent('MetAudit trail is tamper-evident and verifies42 sealed events verified.')
+    const controls = screen.getByRole('list', { name: 'EU AI Act and ISO/IEC 42001 (AI workloads) controls' })
+    const gap = within(controls).getByText('8.5').closest('li')!
+    expect(within(gap).getByRole('list', { name: 'Platform findings for 8.5' })).toHaveTextContent('does not offer multi-factor authentication')
+    expect(screen.getByText('None of your AI agents and MCP servers has an evaluated release yet')).toBeVisible()
+    expect(screen.getAllByRole('note').map((note) => note.textContent).join(' ')).toContain('mandatory for high-risk AI systems')
   })
 })
 

@@ -136,7 +136,10 @@ and EU CRA control status per team.
 
 **Boundary:** `security/audit_chain.py` owns the frozen hash formula and offline check;
 `domain/governance.py` owns sealing, verification, export, holds and retention;
-`domain/compliance.py` owns the indicative control mapping.
+`domain/compliance.py` owns the indicative control mapping; `domain/platform_checks.py` adds
+evidence from how the organization runs VeriDeploy (audit chain, retention, separation of
+duties, access revocation, privileged access, ownership, monitoring, alert response, MFA) for
+ISO 27001, PCI DSS, HIPAA and the AI governance view (ADR 0032).
 
 ## 10c. Jobs, Worker and Platform Operations (ADR 0029)
 

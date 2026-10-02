@@ -23,6 +23,8 @@ secretGenerator:
       - oidc-hs256-secret=change-me-to-a-long-random-signing-secret
       - bootstrap-admin-password=Change-Me-Admin-2026
       - mcp-client-secret=change-me-mcp-client-secret
+      # 32 random bytes, URL-safe base64: encrypts TOTP secrets at rest (ADR 0033).
+      - mfa-encryption-key=Y2hhbmdlLW1lLW1mYS1lbmNyeXB0aW9uLWtleS0zMmI=
 patches:
   - path: patch-api.yaml
   - path: patch-namespace.yaml

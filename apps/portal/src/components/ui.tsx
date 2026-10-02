@@ -75,7 +75,7 @@ export function Timestamp({ value }: { value: string }) {
   return <time dateTime={value} title={formatDateTime(value)}>{relativeTime(value)}</time>
 }
 
-export function Modal({ title, description, onClose, children, footer }: { title: string; description?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+export function Modal({ title, description, onClose, children, footer, wide = false }: { title: string; description?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const dialogRef = useRef<HTMLDivElement>(null)
   // Held in a ref so an inline onClose does not re-run the effect and steal focus on each render.
   const closeRef = useRef(onClose)
@@ -104,7 +104,7 @@ export function Modal({ title, description, onClose, children, footer }: { title
 
   return (
     <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" ref={dialogRef}>
+      <div className={`modal ${wide ? 'modal--wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby="modal-title" ref={dialogRef}>
         <div className="modal__header">
           <div>
             <h2 id="modal-title">{title}</h2>

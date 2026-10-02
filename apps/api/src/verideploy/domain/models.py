@@ -45,6 +45,8 @@ class TenantControls(Base):
     audit_retention_days: Mapped[int] = mapped_column(Integer, default=365)
     # When set, developers can only use projects owned by one of their teams (ADR 0025).
     require_team_ownership: Mapped[bool] = mapped_column(Boolean, default=False)
+    # When set, every member must use two-step sign-in (ADR 0033).
+    require_mfa: Mapped[bool] = mapped_column(Boolean, default=False)
     updated_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -66,6 +68,21 @@ class User(Base):
     created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Two-step sign-in (ADR 0033). Secrets are AES-GCM sealed; recovery codes are SHA-256 digests.
+    mfa_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mfa_pending_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mfa_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    mfa_recovery_hashes: Mapped[list] = mapped_column(JSON, default=list)
+    # The last TOTP time step accepted, so a code cannot be used twice.
+    mfa_last_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    mfa_failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    mfa_locked_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    @property
+    def mfa_enabled(self) -> bool:
+        return self.mfa_enabled_at is not None
 
 
 class Team(Base):

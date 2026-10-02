@@ -31,6 +31,8 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('verideploy.tenant-context', JSON.stringify({ id: 'tenant-demo', name: 'Harish Demo Lab', slug: 'harish-demo-lab', actor: 'harish-demo', token: 'mocked.session.token', role: 'developer', expiresAt: Math.floor(Date.now() / 1000) + 3600 }))
     if (!localStorage.getItem('verideploy.theme')) localStorage.setItem('verideploy.theme', 'dark')
+    // A returning user: the first-visit tour offer would otherwise cover the evidence screenshots.
+    localStorage.setItem('verideploy.tour.tenant-demo.harish-demo', 'dismissed')
   })
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname

@@ -162,3 +162,19 @@ npm run test
 npm run build
 npm run test:e2e
 ```
+
+Live end-to-end specs drive the portal against a real API. Run them against the disposable
+stack, which uses its own temporary database and never touches `.local/data`:
+
+```bash
+./deploy/scripts/e2e-stack.sh     # API, agent, MCP and portal on ports 8100-8102 and 5199
+cd apps/portal && VERIDEPLOY_LIVE_E2E=1 VERIDEPLOY_E2E_BASE_URL=http://127.0.0.1:5199 \
+  npx playwright test e2e/admin-capabilities.spec.ts
+```
+
+`admin-capabilities.spec.ts` proves what an organization admin can do in the portal: members,
+roles and deactivation, teams, every release type, service ownership, legal hold, evidence
+bundles, approving a teammate's rollout (never their own), monitoring, alerts, objectives, the
+audit trail, compliance, organization policy and password change, registering services
+(with the policy warnings), deploying an approved release, starting its canary, and pausing,
+resuming, aborting and rolling back a rollout (ADR 0031).

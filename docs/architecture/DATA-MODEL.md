@@ -7,8 +7,8 @@
 ## Entities
 
 - **tenant:** id, slug, name, status, created_at.
-- **tenant_controls:** tenant_id, project/workload/release quotas, evidence/audit retention windows, require_team_ownership, updated_by and updated_at.
-- **user:** id, external_subject, display_name, email, status.
+- **tenant_controls:** tenant_id, project/workload/release quotas, evidence/audit retention windows, require_team_ownership, require_mfa (ADR 0033), updated_by and updated_at.
+- **user:** id, external_subject, display_name, email, status. Two-step sign-in adds mfa_secret and mfa_pending_secret (AES-GCM sealed, bound to tenant and user), mfa_enabled_at, mfa_recovery_hashes (SHA-256 digests), mfa_last_step (replay guard), mfa_failed_attempts and mfa_locked_until (migration 0014, ADR 0033).
 - **membership:** tenant_id, user_id, role, status; unique per tenant/user.
 - **team:** id, tenant_id, slug, name, description, created_by, created_at; unique tenant/slug (ADR 0025).
 - **team_member:** id, tenant_id, team_id, user_id, team_role (`maintainer` or `member`), added_by, added_at; unique tenant/team/user.
