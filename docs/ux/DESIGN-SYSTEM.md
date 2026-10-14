@@ -125,9 +125,11 @@ on transparency.
 
 ## Brand
 
-The full logo's wordmark is illegible at UI sizes, so the app uses an icon-only crop
-(`public/verideploy-mark.png`, derived from the approved logo) on a white tile, paired with a
-text wordmark that follows the theme. The full logo remains the favicon and social image.
+The logo is the double-chevron mark (`assets/brand/README.md`). `components/Brand.tsx` draws it
+inline as SVG next to a text wordmark, so both follow the theme through the `--logo-*` tokens:
+navy and teal in light mode, blue and cyan in dark mode. The favicon is `public/favicon.svg`,
+which switches palette with the viewer's color scheme, with PNG fallbacks for older browsers and
+home-screen icons; `public/social-preview.png` is the 1200 × 630 link preview.
 
 ## Required States
 

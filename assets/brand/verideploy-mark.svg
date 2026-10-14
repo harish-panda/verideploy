@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>VeriDeploy</title>
+  <style>
+    .ta{stop-color:#0B1726}.tb{stop-color:#123F69}.ca{stop-color:#0F766E}.cb{stop-color:#17B3AA}
+    @media (prefers-color-scheme: dark){.ta{stop-color:#0B2F57}.tb{stop-color:#1F7FD1}.ca{stop-color:#0E9DB8}.cb{stop-color:#22D3EE}}
+  </style>
+  <defs>
+    <linearGradient id="t" gradientUnits="userSpaceOnUse" x1="10" y1="50" x2="56" y2="50">
+      <stop offset="0" class="ta"/><stop offset="1" class="tb"/>
+    </linearGradient>
+    <linearGradient id="c" gradientUnits="userSpaceOnUse" x1="36" y1="94" x2="92" y2="6">
+      <stop offset="0" class="ca"/><stop offset="1" class="cb"/>
+    </linearGradient>
+  </defs>
+  <polygon points="10,22 10,78 56,50" fill="url(#t)" stroke="url(#t)" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="36,6 92,50 36,94 36,72 64,50 36,28" fill="url(#c)" stroke="url(#c)" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>

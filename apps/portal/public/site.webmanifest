@@ -6,13 +6,25 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#08111f",
-  "theme_color": "#08111f",
+  "background_color": "#0b1726",
+  "theme_color": "#0b1726",
   "categories": ["developer-tools", "security", "productivity"],
   "icons": [
     {
-      "src": "/verideploy-logo.png",
-      "sizes": "1254x1254",
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     }

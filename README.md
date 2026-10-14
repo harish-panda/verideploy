@@ -1,7 +1,10 @@
 # VeriDeploy
 
 <p align="center">
-  <img src="assets/brand/verideploy-logo-v1.png" alt="VeriDeploy logo" width="360">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/verideploy-logo-v3-dark.png">
+    <img src="assets/brand/verideploy-logo-v3.png" alt="VeriDeploy logo" width="420">
+  </picture>
 </p>
 
 **VeriDeploy: Evidence-Driven DevSecOps Release Safety for Cloud-Native and Agentic Workloads**

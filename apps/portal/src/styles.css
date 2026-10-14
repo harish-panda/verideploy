@@ -25,6 +25,14 @@
   --brand-text: #0f5f58;
   --on-brand: #ffffff;
 
+  /* Logo palette (assets/brand/README.md); the wordmark colors pass contrast on --sidebar. */
+  --logo-tri-start: #0b1726;
+  --logo-tri-end: #123f69;
+  --logo-chevron-start: #0f766e;
+  --logo-chevron-end: #17b3aa;
+  --logo-veri: #0b1726;
+  --logo-deploy: #0f766e;
+
   --success: #067647;
   --success-subtle: #ecfdf3;
   --success-border: #abefc6;
@@ -82,6 +90,13 @@
   --brand-subtle: #0f2a2a;
   --brand-text: #5eead4;
   --on-brand: #04201d;
+
+  --logo-tri-start: #0b2f57;
+  --logo-tri-end: #1f7fd1;
+  --logo-chevron-start: #0e9db8;
+  --logo-chevron-end: #22d3ee;
+  --logo-veri: #ffffff;
+  --logo-deploy: #22d3ee;
 
   --success: #47cd89;
   --success-subtle: #0c2a1d;
@@ -913,21 +928,10 @@ select {
 }
 
 .brand__mark {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  padding: 4px;
-  place-items: center;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #ffffff;
-}
-
-.brand__mark img {
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+  width: 30px;
+  height: 30px;
+  flex: none;
 }
 
 .brand__word {
@@ -937,11 +941,11 @@ select {
 }
 
 .brand__veri {
-  color: var(--text);
+  color: var(--logo-veri);
 }
 
 .brand__deploy {
-  color: var(--brand-text);
+  color: var(--logo-deploy);
 }
 
 .brand--lg .brand__mark {
