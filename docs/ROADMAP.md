@@ -4,8 +4,8 @@ Work finishes before official reviews so documentation, tests, screenshots, and 
 
 **Status on 2026-09-14:** Phase 0 through Phase 6 engineering and content are complete
 ahead of the internal target dates. The approved three-workload demonstration extension is
-also complete. Product scope is frozen again; student narration, learning sign-offs and
-official-template formatting remain.
+also complete. Product scope is frozen again; student narration and official-template
+formatting remain.
 
 ## Phase 0 — Foundation and Documentation
 

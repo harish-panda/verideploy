@@ -2,8 +2,8 @@
 
 **Engineering status:** Complete on 2026-09-13
 
-**Final submission status:** Awaiting student narration, learning sign-offs and the editable
-college report template
+**Final submission status:** Awaiting student narration and the editable college report
+template
 
 ## Goal
 
@@ -24,7 +24,6 @@ Freeze scope and turn the system into reproducible academic and interview eviden
 - [x] Setup, backup, stop and cleanup instructions
 - [x] Three runnable application, agent and MCP processes with protocol-level proof
 - [ ] Harish records the narrated backup video
-- [ ] Harish completes the learner-owned explanation reviews
 - [ ] Final report content is fitted to the official editable college template
 
 ## Exit Criteria

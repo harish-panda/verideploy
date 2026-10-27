@@ -24,7 +24,7 @@ VeriDeploy is a final-semester project focused on preventing unsafe releases of 
 
 ## Current status
 
-Phase 0 through Phase 6 engineering and report content are complete. A reviewer-requested post-freeze extension now runs the FastAPI control plane, a bounded release-advisor agent and a Streamable HTTP MCP server as separate local processes. The reproducible final gate covers API, portal, Kubernetes, GitOps, MCP integration and PostgreSQL RLS. Harish's narrated backup video, learning reviews and institution-specific report formatting remain student-owned finalization.
+Phase 0 through Phase 6 engineering and report content are complete. A reviewer-requested post-freeze extension now runs the FastAPI control plane, a bounded release-advisor agent and a Streamable HTTP MCP server as separate local processes. The reproducible final gate covers API, portal, Kubernetes, GitOps, MCP integration and PostgreSQL RLS. Harish's narrated backup video and institution-specific report formatting remain student-owned finalization.
 
 ## Start here
 

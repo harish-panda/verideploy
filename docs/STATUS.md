@@ -3,7 +3,7 @@
 **Last updated:** 2026-09-30
 **Current phase:** Phase 6 engineering and content pack complete; student-owned finalization pending
 **Coding status:** Feature freeze lifted by Harish on 2026-09-27 for the post-freeze enterprise roadmap; phase A (ADR 0025), monitoring (ADR 0026), phase B (ADR 0027), phase C (ADR 0028), phase E (ADR 0029) and phase F (ADR 0030) complete; the roadmap is finished
-**Development mode:** Learner-led pairing; Codex acts as senior engineer, teacher and reviewer
+**Development mode:** Harish directs the work; agents act as senior engineer and reviewer
 **Repository:** `main`, connected to `origin`
 
 ## Completed
@@ -75,11 +75,6 @@
 - Portal GitOps/runtime panel and safe-scenario delivery flow
 - Docker image corrected to include Alembic configuration and migrations for first-boot schema creation
 
-## Remaining Phase 3 Sign-Off
-
-- Harish completes the Phase 3 explanation review in `docs/learning/LEARNING-LOG.md`
-- Phase 4 engineering is already complete; this review remains a learner-owned documentation gate
-
 ## Phase 4 Completed
 
 - Rolling, canary and blue-green desired manifests with digest pinning and rollback windows
@@ -98,11 +93,9 @@
 - Portal gate: 4 component tests and production build passed
 - Full live Chrome flow: promoted canary, aborted canary and pre-deployment blocked release; 5 browser tests passed
 
-## Remaining Phase 4 Sign-Off
+## Remaining Phase 4 Report Item
 
-- Harish completes L-17 through L-19 in `docs/learning/LEARNING-LOG.md`
 - Record the strategy comparison and rollback narration for the final report
-- Phase 5 engineering is complete; this review remains a learner-owned documentation gate
 
 ## Phase 5 Completed
 
@@ -365,8 +358,6 @@
 
 ## Student-Owned Finalization
 
-- Harish completes L-20 through L-25 and the earlier open learning reviews in
-  `docs/learning/LEARNING-LOG.md`
 - Record the backup demonstration with Harish's own narration using
   `docs/operations/FINAL-DEMO.md`
 - Apply `docs/report/FINAL-REPORT-CONTENT.md` to the official college template when an
@@ -374,16 +365,9 @@
 - Rehearse the safe release, blocked release, aborted rollout, agent/MCP and tenant-isolation
   explanations without changing frozen product scope
 
-## Remaining Phase 2 Sign-Off
+## Remaining Phase 2 Report Item
 
-- Harish completes the Phase 2 explanation review in `docs/learning/LEARNING-LOG.md`
 - Run the local producer tools once and retain the selected report files for the final report
-- Phase 3 engineering is already complete; this learning review is a documentation gate only
-
-## Remaining Phase 1 Sign-Off
-
-- Harish completes the Phase 1 explanation review in `docs/learning/PHASE-1-REVIEW.md`
-- PostgreSQL row-level security is implemented and proved in Phase 5; Phase 1 application scoping remains the primary API boundary
 
 ## Blockers
 
@@ -399,7 +383,7 @@ passed on the kind cluster, and the retained screenshots were refreshed
 version pin and the history reauthoring, against the pushed commit
 `c8a8f2e64e9d9a0b489d2ebbca65db1665876716`: all seven gates passed and Argo CD reconciled
 that same commit. The live browser specs were not part of that rerun. Remaining before
-submission: complete the student learning sign-offs for the new modules. A live admin end-to-end spec (`apps/portal/e2e/admin-capabilities.spec.ts`, 11 passing) runs
+submission: the narrated backup demonstration, the report-template fitting and rehearsal. A live admin end-to-end spec (`apps/portal/e2e/admin-capabilities.spec.ts`, 11 passing) runs
 against a disposable stack (`deploy/scripts/e2e-stack.sh`). It found that the portal could not
 register services, deploy releases or control rollouts; ADR 0031 adds those screens, and the
 same spec now proves them. Two-step sign-in (TOTP and recovery codes, optional or required per organization) is in

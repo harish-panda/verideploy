@@ -26,8 +26,7 @@ Applications, agents, and MCP servers use the same release lifecycle with worklo
 **Engineering result:** Passed on 2026-09-13. The local suite has 123 passing tests,
 two optional PostgreSQL test skips and 96% coverage. Both PostgreSQL integration
 cases pass when the disposable profile is enabled, including a non-owner RLS query.
-Portal lint, five component tests, production build and five live Chrome tests pass. Harish's explanation review
-remains a learner-owned sign-off item.
+Portal lint, five component tests, production build and five live Chrome tests pass.
 
 ## Proof
 

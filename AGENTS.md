@@ -8,7 +8,7 @@ The primary personal outcome is that Harish can explain, modify, operate and def
 
 ## Current Stage
 
-**Phase 0 through Phase 6 and the explicitly requested runnable agent/MCP extension are complete. On 2026-09-27 Harish lifted the feature freeze for a six-phase post-freeze enterprise roadmap (see `docs/STATUS.md`); phase A, teams and service ownership (ADR 0025), release-aware service monitoring (ADR 0026) phase B, server-side lists, the inbox and release comparison (ADR 0027), phase C, audit integrity, retention and compliance (ADR 0028), phase E, the worker, HA deployment and load evidence (ADR 0029), and phase F, MCP authorization and agent safety (ADR 0030), are complete; the post-freeze roadmap is finished.** Work outside that roadmap still needs an explicit request; otherwise keep to defect fixes, claim corrections, report-template fitting, proof retention, rehearsal and student learning sign-offs.
+**Phase 0 through Phase 6 and the explicitly requested runnable agent/MCP extension are complete. On 2026-09-27 Harish lifted the feature freeze for a six-phase post-freeze enterprise roadmap (see `docs/STATUS.md`); phase A, teams and service ownership (ADR 0025), release-aware service monitoring (ADR 0026) phase B, server-side lists, the inbox and release comparison (ADR 0027), phase C, audit integrity, retention and compliance (ADR 0028), phase E, the worker, HA deployment and load evidence (ADR 0029), and phase F, MCP authorization and agent safety (ADR 0030), are complete; the post-freeze roadmap is finished.** Work outside that roadmap still needs an explicit request; otherwise keep to defect fixes, claim corrections, report-template fitting, proof retention and rehearsal.
 
 ## Read Before Working
 
@@ -17,7 +17,6 @@ The primary personal outcome is that Harish can explain, modify, operate and def
 3. `docs/ROADMAP.md`
 4. The active file under `docs/phases/`
 5. Relevant records under `docs/decisions/`
-6. `docs/learning/LEARNING-PROTOCOL.md`
 
 ## Working Rules
 
@@ -31,15 +30,6 @@ The primary personal outcome is that Harish can explain, modify, operate and def
 - Keep secrets out of Git. Use example environment files with non-secret values.
 - Do not add a service unless its purpose, resource cost, and phase are documented.
 - Do not make unrelated changes or overwrite user work.
-
-## Learner-Led Development
-
-- Before a new technology or subsystem, explain the problem it solves, its role here, the smallest useful mental model and its trade-offs.
-- Split work into short lessons with an observable outcome. Prefer Harish writing or modifying the key path after guidance.
-- Do not generate a large subsystem silently. First present the design and a small implementation task; then review Harish's result, diagnose errors and extend it.
-- When Codex must implement work to maintain progress, explain the important files, data flow, commands, failure modes and review questions afterward.
-- End learning milestones with: what changed, why, how to verify, what can fail and what Harish should be able to explain.
-- Record completed concepts and remaining gaps in `docs/learning/LEARNING-LOG.md`.
 
 ## Frontend and UX Standard
 

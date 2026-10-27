@@ -11,8 +11,8 @@ rules to produce an explainable approved/warning/blocked decision, and promotes 
 releases through GitOps to a local Kubernetes (kind) cluster with progressive delivery
 (rolling/canary/blue-green).
 
-**Read before non-trivial work:** `AGENTS.md` (working rules, mission, learner-led development
-model), `docs/STATUS.md` (current phase and what's authorized), `docs/PROJECT.md`,
+**Read before non-trivial work:** `AGENTS.md` (working rules, mission), `docs/STATUS.md`
+(current phase and what's authorized), `docs/PROJECT.md`,
 `docs/MODULES.md` (module boundaries), `docs/TECH-STACK.md` (verified vs. deferred stack).
 
 ## Current project state — read this first
@@ -293,6 +293,4 @@ from `--chart-series`, validated separately from the brand color.
 `docs/README.md` is the full documentation index. Notable entries: `docs/decisions/` (ADRs —
 ADR 0019 freezes features, ADR 0020 documents the agent/MCP extension boundary),
 `docs/evidence/EVIDENCE-INDEX.md` (proof retention), `docs/operations/` (demo runbooks, backup
-procedures), `docs/security/` (threat model), `docs/learning/LEARNING-LOG.md` (student
-sign-off tracking — not something to edit on Claude's own initiative; it records Harish's own
-understanding).
+procedures) and `docs/security/` (threat model).

@@ -28,7 +28,7 @@ A safe canary is promoted and an unhealthy canary is stopped or rolled back with
 automatic unsafe abort, explicit rollback, manual approval separation of duties and
 tenant isolation. In kind, the Argo Rollouts controller and CRDs are healthy and both
 example Rollouts reached `2/2` Available. Promoted and aborted portal screenshots are
-retained; Harish's explanation and recorded narration remain learner-owned sign-off items.
+retained. The recorded narration remains outstanding.
 
 ## Proof
 

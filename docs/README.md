@@ -14,7 +14,6 @@ This directory is the source of truth for project scope, execution, architecture
 - `ux/PORTAL-SPEC.md` — screens and accessibility behavior
 - `ux/DESIGN-SYSTEM.md` — Bento layout, theme tokens, control sizing and visual proof
 - `ux/FRONTEND-QUALITY-STANDARD.md` — senior-level frontend and UX completion gate
-- `learning/` — learner-led workflow, exercises and demonstrated understanding
 - `operations/LOCAL-RESOURCE-PLAN.md` — Mac-safe profiles
 - `testing/TEST-AND-EVIDENCE-PLAN.md` — verification strategy
 - `testing/API-E2E-MATRIX.md` — covered API edge cases and explicit remaining boundaries

@@ -25,7 +25,6 @@ Accept a release, store evidence, evaluate policy, explain a decision, and recor
 - [x] Release-create idempotency key and concurrent retry validation
 - [x] Durable background evaluation interface with local dispatcher
 - [x] Production-quality demonstration portal following the frontend quality standard
-- [ ] Harish Phase 1 learning review and explanation sign-off
 - [x] API snapshot, live screenshots and evidence bundle
 
 ## Exit Criteria
@@ -38,4 +37,4 @@ Tests, API snapshot, decision screenshots, isolation evidence, and audit records
 
 ## Current Validation
 
-The Phase 1 engineering exit gate passed on 2026-09-12. Sixty-four local Python tests pass with 96% statement coverage; the PostgreSQL 17 integration test also passes when its disposable profile is enabled. Portal lint, component tests and strict production build pass. Three Chrome browser tests pass, including a live safe-and-blocked API flow, desktop keyboard focus and mobile layout. Harish's personal learning sign-off remains intentionally open because it requires his explanation, not generated code.
+The Phase 1 engineering exit gate passed on 2026-09-12. Sixty-four local Python tests pass with 96% statement coverage; the PostgreSQL 17 integration test also passes when its disposable profile is enabled. Portal lint, component tests and strict production build pass. Three Chrome browser tests pass, including a live safe-and-blocked API flow, desktop keyboard focus and mobile layout.
