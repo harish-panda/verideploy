@@ -395,9 +395,11 @@
 The post-freeze roadmap is complete (phases A, B, C, E, F and monitoring). The proof run was
 regenerated on 2026-10-02 against the new build: all seven gates and 17 live browser tests
 passed on the kind cluster, and the retained screenshots were refreshed
-(`docs/evidence/FINAL-VERIFICATION.md`). Remaining before submission: commit and push the
-tested tree (then record its commit in that file), and complete the student learning
-sign-offs for the new modules. A live admin end-to-end spec (`apps/portal/e2e/admin-capabilities.spec.ts`, 11 passing) runs
+(`docs/evidence/FINAL-VERIFICATION.md`). It was run again on 2026-10-27, after the Node
+version pin and the history reauthoring, against the pushed commit
+`c8a8f2e64e9d9a0b489d2ebbca65db1665876716`: all seven gates passed and Argo CD reconciled
+that same commit. The live browser specs were not part of that rerun. Remaining before
+submission: complete the student learning sign-offs for the new modules. A live admin end-to-end spec (`apps/portal/e2e/admin-capabilities.spec.ts`, 11 passing) runs
 against a disposable stack (`deploy/scripts/e2e-stack.sh`). It found that the portal could not
 register services, deploy releases or control rollouts; ADR 0031 adds those screens, and the
 same spec now proves them. Two-step sign-in (TOTP and recovery codes, optional or required per organization) is in
