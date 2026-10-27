@@ -44,16 +44,13 @@ This order helped keep the project focused. The team could show a complete relea
 
 ### 2.1 Problem analysis
 
-The release process has several gaps when its evidence is spread across tools:
+The release process has several gaps when its evidence is spread across tools. The first is that the evidence itself may be incomplete or unrelated. A report can be missing, it can be stale, or it can describe a different artifact from the one being deployed, and nothing in a typical pipeline checks that connection. The second gap is that a pass or fail summary hides the detail that matters. A single status does not say which control failed or what the developer should do about it, so a reviewer learns that something is wrong without learning what to fix.
 
-1. **Evidence may be incomplete or unrelated.** A report can be missing, stale or linked to a different artifact.
-2. **A pass/fail summary hides details.** A single status does not explain which control failed or how to fix it.
-3. **Approval can become stale.** New evidence must be evaluated again before an older decision can authorize deployment.
-4. **Deployment success is not runtime health.** A rollout needs readiness and health checks after it starts.
-5. **Workloads have different risks.** Applications, agents and MCP servers share a release flow, but agents and MCP servers need extra checks for tools, scopes, endpoints and consent.
-6. **Tenant data must stay separate.** A user from one tenant must not see or change another tenant's release.
+Approval can also become stale. Evidence changes when a build is rescanned or an image is rebuilt, and a decision reached against an older set of reports should not continue to authorize a deployment, so the release has to be evaluated again before it can proceed. A successful deployment is not the same as a healthy one either. A rollout can finish and still leave a version that produces more errors or responds too slowly, which means readiness and health must be checked after the rollout starts rather than assumed from the fact that it completed.
 
-The analysis leads to one main rule: a release decision must be tied to the tenant, workload, artifact digest, current evidence and policy version. The result must keep the individual rule outcomes. Only a current approved decision can authorize deployment.
+Two further gaps come from what is being released and who is releasing it. Workloads do not all carry the same risks: applications, AI agents and MCP servers can share one release flow, but agents and MCP servers need extra checks on their tools, scopes, endpoints and consent, because a change in permissions can matter as much as a change in source code. Tenant data must also stay separate, so that a user from one organization can neither see nor change another organization's release.
+
+The analysis leads to one main rule. A release decision must be tied to the tenant, the workload, the artifact digest, the current evidence and the policy version. The result must keep the individual rule outcomes rather than reduce them to a single score, and only a current approved decision can authorize a deployment.
 
 ### 2.2 People and systems involved
 
