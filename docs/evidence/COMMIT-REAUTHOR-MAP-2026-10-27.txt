@@ -1,0 +1,52 @@
+# Commit identifier mapping for the 2026-10-27 history reauthoring
+#
+# Every commit in this repository was rebuilt on 2026-10-27 so that all 37 commits carry one
+# author and committer identity, Harish Panda
+# <88456023+harish-panda@users.noreply.github.com>. Rebuilding a commit changes its hash, so
+# identifiers recorded in earlier documentation name commits that are no longer reachable.
+#
+# Each commit kept its tree, message bytes, author date and commit date; only the identity
+# fields differ. That was verified pair by pair for all 37 commits, and the resulting head
+# tree is identical to the tree that passed the seven-gate proof before the rewrite.
+#
+# Format, oldest commit first: <hash before>  <hash after>  <subject>
+#
+# See docs/evidence/FINAL-VERIFICATION.md, "Commit identifier mapping".
+
+c300015dad7102b57f98a0b024c34446721ccefd  9a588a6b71ac7f537bf18a6efce0a594882decbb  chore: initialize VeriDeploy project
+b6407c61b5324584dd80283ad100e7e2ce7de2d6  625d5966aa920459d6ed71b139afffc0b0cf3136  docs: establish Codex-ready project foundation
+c309522fadcc860e3af2e01d322278f4399a983e  8bd7c1e104bbe4e9213502a2f5bb806dea81360d  docs: complete Phase 0 architecture blueprint
+e96452b6c0ce946a596edf20f424a1b044f91ad8  9a53dfff745d59e3fce9232290b9ce8b64b5fa70  docs: record Phase 0 completion evidence
+411829edf19b466855163a3e8aa4a63fd99ed8c6  040284743ecd31207a9006cbd407e9ee9e1612f8  feat: start Phase 1 release safety control plane
+29833c0b38cfc7ac7a188e196e46f108acf1c04f  ea6fd114035ea7ed354c1a4272bbd3b9f6fa5c8c  feat: add persistent local database backups
+b88d2561a07f0c219a0b673ca74d90717077e889  b9efb3652c9c1629674174a4a6c6558285047bd6  design: add VeriDeploy project logo
+673e514e4da74436750047c440ee9ba40747aae0  324107ac69b8f882f44d5dab6333d521ff27adfc  design: add simplified VeriDeploy logo concept
+30f8d2e5f0ca862bd91121afddc0d47df31af5a1  77e5d08fe7cfc4f60b04426c5de045cb6e081034  docs: adopt learner-led engineering workflow
+92048929adfbeb806bbbdb422eecea6d77d32eea  466439b47a3c17f66b27621901faba3be5932347  test: expand API end-to-end edge coverage
+4aab1fa6476e6e29feaa295da0b990da1e12c05a  d10bf2b631cd57e78f7691e9cec633fb05fbe7fa  feat: establish versioned database migrations
+8bf1813ce11b834abe4b0bc0c45e6cdc88d44bbc  69d23aece2551665ec098458a3d8bb2f9cdd0c1d  feat: enforce evidence-versioned release lifecycle
+3c3ce6c90f850e9ec9f4a4e22ddc2643a989cd6e  b55ecd17928a225dda753d0847b1f15895b569c2  feat: make release creation idempotent
+593f399e71996003619c3d810ac35430ca9cc486  0fe4b8806dc1f51c4ca7bb5d930437f441b59546  feat: enforce signed identity and tenant roles
+056365b81d633d1789f08bb5efe0433c9965bd99  b4741b84a384cc52632349a117339d0725d9d5a0  feat: add durable evaluation job boundary
+d06a71bb85dae15c8721b75c7f2ba5fceb2f1642  edffb9ad5ec617b4aa3166f00a8bf800081ac51c  feat: complete phase 1 release-safety slice
+93bfe8cdbbe72213fb855ca0737b3d8e9b9c814d  0ccb0cf204f50f5f11026dad8df674e934a6c271  feat: revamp portal with branded bento design
+cd233613cf25d135682a0ce92e00091447e8a3b1  5f121fd8299db7d9ad78d81f3ac2f0cd536a41dc  feat: add GitLab-inspired release pipeline
+ddb84884fba7a93e27bf58551b2b4aa03d667d07  6cd16bfd995321e246b1b9d9ea9cf5e711913e7c  refactor: tune portal to medium product density
+311742207ed3fb81e755e0bbef91af580d5b53a2  bf899980ca6bc69ef824ae2d37ece7d666f72b86  feat: complete phase2 supply chain evidence
+01307a3f9ad1c17c0d3f3b787917ea9bcba2363f  3f818add4768754237c0c804fddaddc9c8b6d256  feat: complete phase3 local cloud native delivery
+e93a2e77c1e1bc7e1ca51fd22109c45032914271  6a7d1dcc35fcc902796deb4ca8499cb061e0151b  feat: complete phase4 progressive delivery
+1cd8ad405539864c946dbf051f3014e20a37f108  70afa84ee2261dc9b70ef914ee01f5df2e4d4949  feat: complete phase5 agentic tenancy
+f9b7de046d0cc2f6ea71ed7d8cbffcd38caf0132  668e94f5eb114d8050c8e7beb8e1682c005554ad  ops: retain phase3 argocd proof
+84ae14b353064f574c79fb56e6647cce83b85449  a826be45003611cac5ec22018e8474c383df3c48  docs: record argocd sync proof
+0a5cf706b1597d62607b3fe1c46bf44e331344e7  f6b2cea799d32b770a4062dd0362f30c9750b7c4  docs: complete phase6 final proof pack
+f1beb5abcce150026ee2c14c89d95c658ba75451  ba2ebaad5a2b5bb87afa54f5a4e81dfc0afac646  docs: record frozen phase6 proof rerun
+fa69a18bbe2f73298839738bef9ff1da23e4f0ae  552b3fba8375ae056e3e2a347592012752897d07  feat: run agent and mcp demo workloads
+a677ac03cb5f5b5426f6dcf5c0d96e5cfb95561d  30110a1ffc9544c1c9a0f1e3a3063bd0bc92245a  docs: record three-workload proof commit
+468b68ac9519f354c29a8cf27f7dd7d60ece6174  8dd4632fd803035f7ff2b0a898fdd13c9f07568d  feat: add portal brand metadata
+b5b76d42d41212000b49f0a14331107071d206b8  f074e3ca78489c3816582b4d0084cd5fe19e5eef  docs: update project status and add requested report sections
+7450b6b845b050b7f3a23b3d43b2f2974c98d65b  9a15f256ff7ffb727ed3a04440ae3d91c4cef044  feat: add password sign-in, admin-created organizations and SaaS portal
+4dbfce327b2f083e52d6d3e333ed0dee6edef461  8fd7068e7fc55c1b7ad7516e7fcf3277d5ed9f63  feat: complete enterprise roadmap for multi-team release governance
+2d3b2d3517299408430526b290915d1e6e01dae6  b16ee5635a9c978841edc3681f386d807bc86c62  feat: add delivery controls, compliance frameworks and two-step sign-in
+fe4a35d40adbc1125e0e8daf4570081babda27f1  83af591a6222d34d032af8e06dad2cc9746ba16b  Update design system documentation to reflect logo usage and favicon details
+953aaca139041460c736bf8208f7b49695155084  39c8e502871607126e0a0c194245084d780de2d6  ops: find nvm Node in the proof and e2e scripts
+3d6636b570e8f2a5c2c0d5bbccdf52c6768f84bf  26844174cdeafe6958c4fe733b578a86ec0094cb  ops: pin Node to v22.23.4 as the single source of truth
