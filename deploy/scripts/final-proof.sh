@@ -4,6 +4,9 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 EXPECTED_CONTEXT="kind-verideploy"
 
+# nvm only activates Node for interactive shells, so find it before the gate below.
+. "$(dirname "${BASH_SOURCE[0]}")/lib/node-env.sh"
+
 for command_name in kubectl docker npm; do
   command -v "${command_name}" >/dev/null || {
     echo "${command_name} is required for the final proof." >&2

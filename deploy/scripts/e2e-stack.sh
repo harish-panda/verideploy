@@ -10,6 +10,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+
+# nvm only activates Node for interactive shells; the portal below needs npx.
+. "${ROOT}/deploy/scripts/lib/node-env.sh"
+
 API_PORT="${E2E_API_PORT:-8100}"
 AGENT_PORT="${E2E_AGENT_PORT:-8101}"
 MCP_PORT="${E2E_MCP_PORT:-8102}"

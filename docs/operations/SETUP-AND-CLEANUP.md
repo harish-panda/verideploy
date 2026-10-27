@@ -9,9 +9,17 @@ database and preventing commands from targeting an unrelated Kubernetes cluster.
 
 - macOS with Docker Desktop running
 - Python 3.12 virtual environment already created at `.venv`
-- Node dependencies installed under `apps/portal/node_modules`
+- Node 22 (`apps/portal/.nvmrc`, matching CI) and dependencies installed under
+  `apps/portal/node_modules`
 - `kind` and `kubectl`
 - At least 18 GB system RAM and approximately 20 GB free disk for a comfortable demo
+
+`deploy/scripts/final-proof.sh` and `deploy/scripts/e2e-stack.sh` need `npm`. nvm activates
+Node only for interactive shells, so both scripts source `deploy/scripts/lib/node-env.sh`
+first, which puts nvm's default Node on `PATH` when it is missing. A run started
+non-interactively — an editor task, a hook, cron, or another script — therefore works without
+editing any shell startup file. The helper is a no-op when `npm` already resolves, so an
+interactive run keeps the version you selected.
 
 ## Start Docker Compose Profile
 
