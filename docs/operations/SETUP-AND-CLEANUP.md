@@ -9,17 +9,24 @@ database and preventing commands from targeting an unrelated Kubernetes cluster.
 
 - macOS with Docker Desktop running
 - Python 3.12 virtual environment already created at `.venv`
-- Node 22 (`apps/portal/.nvmrc`, matching CI) and dependencies installed under
-  `apps/portal/node_modules`
+- Node `v22.23.4` and dependencies installed under `apps/portal/node_modules`
 - `kind` and `kubectl`
 - At least 18 GB system RAM and approximately 20 GB free disk for a comfortable demo
 
+`apps/portal/.nvmrc` is the single place the Node version is pinned. CI installs it through
+`node-version-file`, and locally `nvm use` in `apps/portal` selects the same one:
+
+```bash
+cd apps/portal && nvm install && nvm use   # installs v22.23.4 if it is missing
+```
+
 `deploy/scripts/final-proof.sh` and `deploy/scripts/e2e-stack.sh` need `npm`. nvm activates
 Node only for interactive shells, so both scripts source `deploy/scripts/lib/node-env.sh`
-first, which puts nvm's default Node on `PATH` when it is missing. A run started
-non-interactively — an editor task, a hook, cron, or another script — therefore works without
-editing any shell startup file. The helper is a no-op when `npm` already resolves, so an
-interactive run keeps the version you selected.
+first, which puts the pinned Node on `PATH` when it is missing — falling back to nvm's
+`default` alias if that exact version is not installed. A run started non-interactively — an
+editor task, a hook, cron, or another script — therefore works without editing any shell
+startup file. The helper is a no-op when `npm` already resolves, so an interactive run keeps
+the version you selected.
 
 ## Start Docker Compose Profile
 

@@ -59,7 +59,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          # apps/portal/.nvmrc is the one place the Node version is pinned, so CI and a local
+          # run (through deploy/scripts/lib/node-env.sh) install the same one.
+          node-version-file: apps/portal/.nvmrc
           cache: npm
           cache-dependency-path: apps/portal/package-lock.json
       - run: npm ci
