@@ -18,7 +18,7 @@ The project was built as a local-first prototype using a FastAPI API, React port
 
 ### 1.1 Background
 
-DevOps practices help teams deliver changes more often. A delivery pipeline can build an image, run checks and deploy it automatically. Yet those steps can be hard to review as one whole release. A vulnerability report may be stored in one tool, a signature in another and the deployment result in a third. If a report refers to a different image or an older version, a green pipeline result can be misleading.
+DevOps practices help teams deliver changes more often. A delivery pipeline can build an image, run checks and deploy it automatically. Yet those steps can be hard to review as one whole release. A vulnerability report may be stored in one tool, a signature in another and the deployment result in a third. If a report refers to a different image or an older version, a green pipeline result can be misleading. Published guidance on securing delivery pipelines makes the same point [1].
 
 Release safety also continues after deployment. An image can pass security checks and still fail when it runs. For example, a new version may cause more errors or respond too slowly. AI agents and MCP servers add another concern: their tool permissions, memory and access to data can change what the workload is allowed to do. Those settings should be reviewed before promotion, alongside the usual software evidence.
 
@@ -216,11 +216,11 @@ The core problem is that a team may deploy a release without a complete and trus
 
 This module checks who is making a request and which tenant they belong to. Role checks limit actions such as uploading evidence or promoting a release. Project and workload records describe what is being released. A workload profile states whether it is an application, AI agent or MCP server. Agent and MCP profiles also declare tools, endpoints, permissions and data access so policy can check them.
 
-The work begins when the API receives a request. It reads the signed identity claims and checks the requested role and tenant. Service queries then use the same tenant boundary when finding a project, workload or release. This matters because a guessed record ID must not grant access. In the PostgreSQL profile, row-level security adds another tenant boundary at the database. Tenant quotas also limit how many projects, workloads and releases can be created. The output of this module is a trusted actor and workload context for the rest of the release flow.
+The work begins when the API receives a request. It reads the signed identity claims and checks the requested role and tenant. Service queries then use the same tenant boundary when finding a project, workload or release. This matters because a guessed record ID must not grant access. In the PostgreSQL profile, row-level security [2] adds another tenant boundary at the database. Tenant quotas also limit how many projects, workloads and releases can be created. The output of this module is a trusted actor and workload context for the rest of the release flow.
 
 ### 3.2 Release and evidence management
 
-Release management creates one case for a commit and image digest. An idempotency key helps retries return the same logical release. The evidence module accepts reports from CI or local tools, checks their shape and artifact digest, and keeps both the original report and the fields needed by policy. It supports SBOM, vulnerability, secret, signature and provenance reports. Secret matches are redacted. VeriDeploy receives these reports; it does not run a bundled scanner service.
+Release management creates one case for a commit and image digest. An idempotency key helps retries return the same logical release. The evidence module accepts reports from CI or local tools, checks their shape and artifact digest, and keeps both the original report and the fields needed by policy. It supports SBOM, vulnerability, secret, signature and provenance reports; the SBOM fields it keeps follow the published minimum elements for a bill of materials [3]. Secret matches are redacted. VeriDeploy receives these reports; it does not run a bundled scanner service.
 
 Each report has a different purpose. The SBOM lists software components. A vulnerability report identifies known findings and their severity. A secret scan warns about exposed credentials. Signature and provenance reports help establish who built the artifact and which artifact was checked. The normalizers turn these different report formats into fields that policy can read, while retaining the original report for later inspection. A canonical hash helps detect a changed report. When evidence changes, the release evidence revision changes too. This ensures the decision engine does not reuse an approval made for an older evidence set.
 
@@ -232,7 +232,7 @@ For example, a valid SBOM does not cancel out a critical vulnerability. The revi
 
 ### 3.4 Deployment and runtime safety
 
-The delivery module prepares a digest-pinned Kubernetes change after a current approved decision. The local demonstration uses kind, Kustomize and Argo CD. Runtime verification checks what was actually deployed and whether it is ready. Progressive delivery supports rolling, canary and blue-green strategies. It uses error rate, response time, availability and sample count to decide whether a candidate can continue. An unhealthy canary can be aborted and traffic returned to the stable version.
+The delivery module prepares a digest-pinned Kubernetes change after a current approved decision. The local demonstration uses kind, Kustomize and Argo CD [4]. Runtime verification checks what was actually deployed and whether it is ready. Progressive delivery supports rolling, canary and blue-green strategies. It uses error rate, response time, availability and sample count to decide whether a candidate can continue. An unhealthy canary can be aborted and traffic returned to the stable version.
 
 The digest pin matters because a mutable image tag could later point to different content. Delivery creates desired state for the approved digest and records the requested deployment. GitOps reconciliation and Kubernetes observations then show whether that state was reached. Runtime checks compare the observed image digest and readiness with the requested release. In a canary, only part of the traffic reaches the candidate while its metrics are checked. A good result allows promotion; a bad or insufficient result prevents an unsafe promotion. The rollout record preserves the reason for promotion, pause, abort or rollback.
 
@@ -264,7 +264,7 @@ A **modular monolith** was chosen instead of independent microservices. The cont
 
 At runtime there are three groups of processes. The **control plane** answers requests from the portal, the CI pipeline and the agent, and is the only component that writes to the database. The optional **worker** evaluates queued releases, seals the audit log and collects monitoring data; without it, the control plane does this work itself. The **demonstration workloads**, an AI agent and an MCP server, share the control plane's image but run separately with read-only access.
 
-VeriDeploy works alongside external systems it does not replace: CI runs the scanners and uploads reports, Argo CD applies the approved state from Git, Argo Rollouts shifts traffic during progressive releases, and deployed services expose health and metrics endpoints (Figure 4.1).
+VeriDeploy works alongside external systems it does not replace: CI runs the scanners and uploads reports, Argo CD applies the approved state from Git, Argo Rollouts [5] shifts traffic during progressive releases, and deployed services expose health and metrics endpoints (Figure 4.1).
 
 ```mermaid
 flowchart LR
@@ -688,7 +688,7 @@ sequenceDiagram
 
 *Figure 4.11: Sequence diagram, evaluating a release*
 
-**Agent and MCP server.** In Figure 4.12, the agent screens the user's question for injected instructions, keeps only the server's read-only tools and then calls one of them. Inside the MCP server, the user's token is never forwarded; it is exchanged for a viewer-role token following the OAuth 2.0 Token Exchange standard (RFC 8693).
+**Agent and MCP server.** In Figure 4.12, the agent screens the user's question for injected instructions, keeps only the server's read-only tools and then calls one of them. Inside the MCP server, the user's token is never forwarded; it is exchanged for a viewer-role token following the OAuth 2.0 Token Exchange standard (RFC 8693) [6].
 
 ```mermaid
 sequenceDiagram
@@ -991,7 +991,7 @@ Release creation stores each idempotency key with a hash of the request. The sam
 
 #### 5.4.4 Evidence Ingestion and Normalization
 
-Each evidence type has its own normalizer that validates the report and converts it into a common form. Trivy findings are counted by severity, Cosign signatures must name the release digest, and Gitleaks findings keep only safe fields, never the secret. Oversized, unsupported or mismatched reports are rejected.
+Each evidence type has its own normalizer that validates the report and converts it into a common form. Trivy [7] findings are counted by severity, Cosign [8] signatures must name the release digest, and Gitleaks [9] findings keep only safe fields, never the secret. Oversized, unsupported or mismatched reports are rejected.
 
 #### 5.4.5 Policy Evaluation
 
@@ -1007,7 +1007,7 @@ The collector converts cumulative metrics into per-minute differences, detects r
 
 #### 5.4.8 Audit, Retention and Compliance
 
-Audit events are sealed in order into a hash chain. Verification reports edited, missing or truncated events, and exports can be checked offline. Compliance reports map results to seven frameworks, including NIST SSDF, SOC 2 and ISO 27001, as indicative evidence rather than certification.
+Audit events are sealed in order into a hash chain. Verification reports edited, missing or truncated events, and exports can be checked offline. Compliance reports map results to seven frameworks, including NIST SSDF [10], SOC 2 and ISO 27001, as indicative evidence rather than certification.
 
 #### 5.4.9 Two-Step Verification
 
@@ -1025,9 +1025,9 @@ Each portal page loads its own data through the API client and handles loading, 
 
 The project wrote its own code only where VeriDeploy's release-safety logic was needed. FastAPI, Pydantic, SQLAlchemy and Alembic provide routing, validation, database access and migrations; React and Vite provide the user interface and build; and the official MCP software development kit implements the protocol for both the server and the agent.
 
-Where the Python standard library was sufficient, it was preferred: password hashing, token signing, one-time codes and the metrics endpoint all use it, and the only extra cryptography package provides AES-GCM. The API therefore depends on just nine runtime packages and the portal on six, a deliberate choice for a project concerned with supply-chain safety.
+Where the Python standard library was sufficient, it was preferred: password hashing, token signing, one-time codes [11] and the metrics endpoint all use it, and the only extra cryptography package provides AES-GCM. The API therefore depends on just nine runtime packages and the portal on six, a deliberate choice for a project concerned with supply-chain safety.
 
-VeriDeploy also reuses standard formats and tools. It accepts the outputs of Syft, Trivy, Gitleaks, Cosign and SLSA rather than inventing its own format, and leaves deployment to Argo CD, Argo Rollouts and Kustomize. Inside the project, the API, agent and MCP server share one container image, and the API and worker share one maintenance routine.
+VeriDeploy also reuses standard formats and tools. It accepts the outputs of Syft [12], Trivy, Gitleaks, Cosign and SLSA [13] rather than inventing its own format, and leaves deployment to Argo CD, Argo Rollouts and Kustomize. Inside the project, the API, agent and MCP server share one container image, and the API and worker share one maintenance routine.
 
 ### 5.6 Design Patterns
 
@@ -1252,11 +1252,11 @@ This chapter lists the tools and technologies used, explains the key ones, and g
 
 #### 7.3.1 Python and FastAPI
 
-Python has the strongest security tooling ecosystem, including the official MCP SDK. FastAPI validates requests from type hints, generates API documentation and supports dependency injection for permission checks.
+Python has the strongest security tooling ecosystem, including the official MCP SDK. FastAPI [14] validates requests from type hints, generates API documentation and supports dependency injection for permission checks.
 
 #### 7.3.2 React and TypeScript
 
-React 19 builds the portal interface, TypeScript catches errors before runtime, and Vite produces optimised bundles that load rarely used pages on demand.
+React 19 [15] builds the portal interface, TypeScript catches errors before runtime, and Vite produces optimised bundles that load rarely used pages on demand.
 
 #### 7.3.3 PostgreSQL Row-Level Security
 
@@ -1264,15 +1264,15 @@ Row-level security lets the database itself restrict which rows a query can see,
 
 #### 7.3.4 Software Supply-Chain Standards
 
-The evidence that VeriDeploy accepts follows established standards. CycloneDX, produced here by Syft, is an OWASP standard for listing the components of a piece of software. Trivy identifies known vulnerabilities, Gitleaks finds secrets committed to source code, and Sigstore Cosign signs and verifies container images. SLSA, maintained by the Open Source Security Foundation, defines how to record where and how software was built. Because these are standards, a team that already uses them can adopt VeriDeploy without changing its pipeline.
+The evidence that VeriDeploy accepts follows established standards. CycloneDX [16], produced here by Syft, is an OWASP standard for listing the components of a piece of software. Trivy identifies known vulnerabilities, Gitleaks finds secrets committed to source code, and Sigstore Cosign signs and verifies container images. SLSA, maintained by the Open Source Security Foundation, defines how to record where and how software was built. Because these are standards, a team that already uses them can adopt VeriDeploy without changing its pipeline.
 
 #### 7.3.5 Kubernetes, GitOps and Progressive Delivery
 
-kind runs Kubernetes inside Docker, Argo CD keeps the cluster in line with Git, and Argo Rollouts shifts traffic gradually in canary and blue-green releases, stopping automatically on poor health.
+kind runs Kubernetes [17] inside Docker, Argo CD keeps the cluster in line with Git, and Argo Rollouts shifts traffic gradually in canary and blue-green releases, stopping automatically on poor health.
 
 #### 7.3.6 Model Context Protocol
 
-MCP lets AI agents call tools on separate servers. VeriDeploy runs an MCP server and agent over Streamable HTTP, treats MCP servers as workloads with their own release rules, and applies RFC 8693 token exchange and RFC 9728 resource metadata.
+MCP [18] lets AI agents call tools on separate servers. VeriDeploy runs an MCP server and agent over Streamable HTTP, treats MCP servers as workloads with their own release rules, and applies RFC 8693 token exchange and RFC 9728 resource metadata [19].
 
 #### 7.3.7 Testing Tools
 

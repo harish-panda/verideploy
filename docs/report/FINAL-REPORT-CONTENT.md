@@ -8,8 +8,17 @@
 
 **Programme:** MCA Final Semester Project
 
-**Report status:** Content complete. Apply the university cover, declaration,
-certificate, pagination and formatting after the official editable template is supplied.
+**Report status:** Superseded as the submission source. This file is the Phase 6 baseline,
+written on 14 September 2026, and its figures describe the system as it stood then. It does
+not cover the later work on teams and service ownership, the inbox and comparison views,
+audit integrity and compliance reporting, service monitoring, the worker and HA deployment,
+MCP authorization or two-step sign-in.
+
+**Submit instead:** `REQUESTED-SECTIONS.md` for chapters 1 to 7 and
+`CONCLUSION-AND-APPENDICES.md` for chapter 8, the References and appendices A to H. Those two
+files are kept current and carry the IEEE reference list. Apply the university cover,
+declaration, certificate, pagination and formatting to them once the official editable
+template is supplied. This file is retained as a record of the Phase 6 scope.
 
 ## Abstract
 
@@ -277,7 +286,8 @@ proof records the Git revision, sync state, health and operation result.
 - The 1 GiB `verideploy-data` PVC reached `Bound`.
 - Readiness returned success before metrics collection.
 - Argo CD reported `Synced`, `Healthy` and operation `Succeeded` for revision
-  `f9b7de046d0cc2f6ea71ed7d8cbffcd38caf0132`.
+  `f9b7de046d0cc2f6ea71ed7d8cbffcd38caf0132`. That identifier predates the 2026-10-27 history
+  reauthoring; resolve it through `docs/evidence/COMMIT-REAUTHOR-MAP-2026-10-27.txt`.
 - Argo Rollouts controller reached 1 of 1 ready, while canary and blue-green examples
   reached 2 of 2 Available during Phase 4 proof.
 

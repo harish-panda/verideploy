@@ -11,40 +11,166 @@ pasted straight into the report template and set to a monospace font.
 
 ## 8. Conclusion
 
+### 8.1 The problem and the objectives
+
 The project set out to answer one question about a release: what evidence supports the decision
 to ship this exact artifact? In most pipelines that answer is spread across a scanner, a
 registry, a chat approval and a deployment log, and nobody checks whether those pieces describe
-the same image. VeriDeploy was built to keep them in one record. A service is registered with a
-profile, a release is submitted with its commit and image digest, and the scan reports are
-uploaded in the formats the tools already produce. The system checks that each report belongs to
-that digest, runs a versioned set of rules and returns approved, warning or blocked, with every
-rule result, its reason and a fix. Only a current approved decision can start a deployment, and
-new evidence cancels the previous decision. Approved releases go out through GitOps to a local
-Kubernetes cluster with rolling, canary or blue-green delivery, and the runtime is watched after
-the rollout. Teams, roles, an audit log, compliance reporting and monitoring were added around
-that core, and the same release process was applied to an AI agent and an MCP server rather than
-only described for them.
+the same image. A tag can move to a newer build while the reports still describe the older one,
+so a green pipeline can be misleading.
 
-The behaviour was checked instead of assumed. The API suite runs 278 tests, of which 272 pass
+Section 2 turned that question into seven objectives: keep one traceable record for each release
+(SR-01); decide from current evidence bound to the exact artifact and explain every required
+check (SR-02); stop blocked releases before deployment and unhealthy candidates during rollout
+(SR-03); keep each tenant's data and actions separate (SR-04); cover applications, AI agents and
+MCP servers in one release process (SR-05); record who did what, when and why (SR-06); and run
+the whole demonstration on local, low-cost infrastructure (SR-07).
+
+### 8.2 What was built and the technologies used
+
+VeriDeploy keeps the scattered pieces in one record. A service is registered with a profile, a
+release is submitted with its commit and image digest, and the scan reports are uploaded in the
+formats the tools already produce. The system checks that each report belongs to that digest,
+runs a versioned set of rules and returns approved, warning or blocked, with every rule result,
+its reason and a fix. Only a current approved decision can start a deployment, and new evidence
+cancels the previous decision. Approved releases go out through GitOps to a local Kubernetes
+cluster with rolling, canary or blue-green delivery, and the runtime is watched after the
+rollout. Teams, roles, an audit log, compliance reporting and monitoring were added around that
+core, and the same release process was applied to an AI agent and an MCP server rather than only
+described for them.
+
+The control plane is a modular monolith written in Python 3.12 with FastAPI, SQLAlchemy and
+Alembic migrations, storing data in SQLite locally and in PostgreSQL 17 for the integration
+profile, where row-level security [2] enforces tenant separation in the database as well as the
+application. The portal is React 19 [15] with TypeScript and Vite, using design tokens rather
+than a CSS framework. Delivery uses Docker, a local Kubernetes [17] cluster created with kind,
+manifests assembled by Kustomize, Argo CD [4] for GitOps reconciliation and Argo Rollouts [5]
+for canary and blue-green traffic shifts with automated analysis. Evidence arrives in the
+formats the standard tools emit: CycloneDX software bills of materials [16], Trivy [7]
+vulnerability reports, Gitleaks [9] secret findings, Cosign [8] signature verification and SLSA
+provenance [13]. Sign-in uses scrypt password hashing with time-based one-time codes following
+RFC 6238 [11], and the MCP server [18] is built on the official SDK over Streamable HTTP, with
+delegated access issued by RFC 8693 token exchange [6]. Everything runs from the standard
+library where a dependency was avoidable.
+
+### 8.3 Results against the objectives
+
+The behaviour was checked rather than assumed. The API suite runs 278 tests, of which 272 pass
 locally and 6 need the PostgreSQL profile, at 96 percent statement coverage; the portal adds 71
-tests. The three cases the project aimed at all held: clean evidence produced an approved release
-that a canary promoted; a critical vulnerability, a leaked key and an unsigned image produced a
-blocked release with four named failures and no deployment; and poor runtime health after a
-deploy aborted a canary and opened alerts pointing at the release to roll back. A request from
-another organization got the same "not found" as a request for something that does not exist,
-in the API and again under PostgreSQL row-level security. These results come from controlled
-fixtures on one laptop, so they show that the method works for the cases tested, not that it
-would catch everything in a real company. Logical tenancy is not per-customer isolation, the
-rules are Python rather than a policy language, and the identity provider, scanners and metrics
-stack are local stand-ins.
+unit tests and 17 browser tests pass against the Kubernetes deployment. Table 8.1 states the
+outcome for each objective.
 
-Those limits are also the obvious next steps. Moving the rule pack to OPA or Kyverno would let a
-security team change rules without a code change, an external identity provider would replace
-the local sign-in, pulling scan results from the registry would close the gap between building an
-image and proving something about it, and an append-only external store would make the audit
-chain harder to tamper with than a row in the same database. None of that changes the idea the
-project set out to test, which held up well enough to build on: one release, one set of evidence
-tied to one digest, and one decision that explains itself.
+| Objective | Result | Evidence |
+| --- | --- | --- |
+| SR-01 Release control | Met. Every release holds one record and one state machine from submission to outcome. | State-machine and lifecycle tests; Appendix G |
+| SR-02 Evidence-based decision | Met. Reports are rejected unless they name the release digest; each rule returns a result, a reason and a fix. | Policy and normalizer tests; Appendix D |
+| SR-03 Safe promotion | Met. A critical vulnerability, a leaked key and an unsigned image produced a blocked release with four named failures and no deployment; poor runtime health after a deploy aborted a canary and opened alerts naming the release to roll back. | Browser tests; Appendix E |
+| SR-04 Tenant separation | Met. A request from another organization received the same "not found" as a request for something that does not exist, in the API and again under PostgreSQL row-level security. | Isolation tests under both databases |
+| SR-05 Workload coverage | Met. One release process covers applications, AI agents and MCP servers, with extra profile rules for each; a 22-case red-team suite passes against the agent. | Workload-profile tests; red-team suite |
+| SR-06 Auditability | Met. Events are sealed into a per-organization hash chain that detects edits, gaps, reordering and truncation, and can be verified offline from an export. | Audit-chain and tamper-detection tests |
+| SR-07 Local operation | Met. The full seven-gate proof, including the cluster, GitOps and the PostgreSQL profile, runs on one laptop. | `final-proof.sh`; Appendix A |
+
+*Table 8.1 — Outcome for each objective.*
+
+The three scenarios the project aimed at all held: clean evidence produced an approved release
+that a canary promoted; unsafe evidence blocked the release before any deployment; and an
+unhealthy rollout stopped itself and recommended the rollback.
+
+### 8.4 Limitations
+
+These results come from controlled fixtures on one laptop, so they show that the method works
+for the cases tested, not that it would catch everything in a real company. Logical tenancy is
+not per-customer isolation. The rules are Python rather than a policy language, so changing them
+is a code change. The identity provider, the scanners and the metrics stack are local stand-ins,
+and the scanner reports are realistic samples rather than live tool output. The performance
+figures come from a single machine, stuck-job recovery was proven by a unit test rather than
+under sustained load, and the agent's pattern-based screening for injected instructions could
+miss new wording, although its main protections do not depend on that screening. The project
+does not demonstrate public-cloud availability, behaviour when a server fails, compliance
+certification, or the coverage of a professional penetration test.
+
+### 8.5 Future scope
+
+Those limits are also the obvious next steps. Moving the rule pack to a policy engine such as
+Open Policy Agent or Kyverno would let a security team change rules without a code change. An
+external identity provider would replace the local sign-in. Pulling scan results directly from
+the registry would close the gap between building an image and proving something about it, and
+running the real scanners in the pipeline would replace the sample reports. An append-only
+external store would make the audit chain harder to tamper with than a row in the same database,
+and a managed Kubernetes cluster with a real metrics stack would test the rollout analysis under
+traffic the laptop profile cannot produce.
+
+None of that changes the idea the project set out to test, which held up well enough to build
+on: one release, one set of evidence tied to one digest, and one decision that explains itself.
+
+## References
+
+Sources are numbered in the order of their first citation in the report.
+
+[1] OWASP Foundation, "CI/CD Security Cheat Sheet," OWASP Cheat Sheet Series. [Online].
+Available: https://cheatsheetseries.owasp.org/cheatsheets/CI_CD_Security_Cheat_Sheet.html.
+[Accessed: 27 October 2026].
+
+[2] The PostgreSQL Global Development Group, "Row Security Policies," PostgreSQL 17
+Documentation. [Online]. Available:
+https://www.postgresql.org/docs/current/ddl-rowsecurity.html. [Accessed: 27 October 2026].
+
+[3] Cybersecurity and Infrastructure Security Agency, "Minimum Elements for a Software Bill of
+Materials," 2025. [Online]. Available:
+https://www.cisa.gov/sites/default/files/2025-08/2025_CISA_SBOM_Minimum_Elements.pdf.
+[Accessed: 27 October 2026].
+
+[4] Argo Project, "Argo CD Documentation." [Online]. Available: https://argo-cd.readthedocs.io/.
+[Accessed: 27 October 2026].
+
+[5] Argo Project, "Argo Rollouts Documentation." [Online]. Available:
+https://argoproj.github.io/argo-rollouts/. [Accessed: 27 October 2026].
+
+[6] M. Jones, A. Nadalin, B. Campbell, J. Bradley and C. Mortimore, "OAuth 2.0 Token Exchange,"
+RFC 8693, Internet Engineering Task Force, Jan. 2020. [Online]. Available:
+https://www.rfc-editor.org/rfc/rfc8693. [Accessed: 27 October 2026].
+
+[7] Aqua Security, "Trivy Documentation." [Online]. Available: https://trivy.dev/.
+[Accessed: 27 October 2026].
+
+[8] Sigstore, "Cosign Documentation." [Online]. Available: https://docs.sigstore.dev/cosign/.
+[Accessed: 27 October 2026].
+
+[9] Gitleaks, "Gitleaks: a tool for detecting secrets in source code." [Online]. Available:
+https://github.com/gitleaks/gitleaks. [Accessed: 27 October 2026].
+
+[10] National Institute of Standards and Technology, "Secure Software Development Framework
+Version 1.1," NIST SP 800-218, Feb. 2022. [Online]. Available:
+https://csrc.nist.gov/pubs/sp/800/218/final. [Accessed: 27 October 2026].
+
+[11] D. M'Raihi, S. Machani, M. Pei and J. Rydell, "TOTP: Time-Based One-Time Password
+Algorithm," RFC 6238, Internet Engineering Task Force, May 2011. [Online]. Available:
+https://www.rfc-editor.org/rfc/rfc6238. [Accessed: 27 October 2026].
+
+[12] Anchore, "Syft: a tool for generating software bills of materials." [Online]. Available:
+https://github.com/anchore/syft. [Accessed: 27 October 2026].
+
+[13] Open Source Security Foundation, "SLSA Specification." [Online]. Available:
+https://slsa.dev/spec/. [Accessed: 27 October 2026].
+
+[14] S. Ramírez, "FastAPI Documentation." [Online]. Available: https://fastapi.tiangolo.com/.
+[Accessed: 27 October 2026].
+
+[15] Meta Open Source, "React Documentation." [Online]. Available: https://react.dev/.
+[Accessed: 27 October 2026].
+
+[16] OWASP Foundation, "CycloneDX Bill of Materials Specification." [Online]. Available:
+https://cyclonedx.org/specification/overview/. [Accessed: 27 October 2026].
+
+[17] The Kubernetes Authors, "Multi-tenancy," Kubernetes Documentation. [Online]. Available:
+https://kubernetes.io/docs/concepts/security/multi-tenancy/. [Accessed: 27 October 2026].
+
+[18] Model Context Protocol, "Specification." [Online]. Available:
+https://modelcontextprotocol.io/specification/. [Accessed: 27 October 2026].
+
+[19] M. Jones, P. Hunt and A. Parecki, "OAuth 2.0 Protected Resource Metadata," RFC 9728,
+Internet Engineering Task Force, 2025. [Online]. Available:
+https://www.rfc-editor.org/rfc/rfc9728. [Accessed: 27 October 2026].
 
 ## Appendix A: Setting up and running the system
 

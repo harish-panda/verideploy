@@ -21,9 +21,9 @@ This directory is the source of truth for project scope, execution, architecture
 - `phases/` — deliverables, acceptance criteria, and proof by phase
 - `project-management/UNIVERSITY-TIMELINE.md` — deadlines ahead of official dates
 - `evidence/EVIDENCE-INDEX.md` — screenshots, reports, tests, and demonstrations
-- `report/FINAL-REPORT-CONTENT.md` — complete academic report source
-- `report/REQUESTED-SECTIONS.md` — report chapters 1 to 7 in the university's requested shape
-- `report/CONCLUSION-AND-APPENDICES.md` — chapter 8 and appendices A to H, with the portal figures
+- `report/REQUESTED-SECTIONS.md` — the submission source for chapters 1 to 7, in the university's requested shape
+- `report/CONCLUSION-AND-APPENDICES.md` — the submission source for chapter 8, the IEEE references and appendices A to H, with the portal figures
+- `report/FINAL-REPORT-CONTENT.md` — superseded Phase 6 baseline, kept as a record of that scope
 - `presentation/FINAL-PRESENTATION-CONTENT.md` — final slide narrative
 - `operations/FINAL-DEMO.md` — eight-minute demo, recovery path and backup-video plan
 - `operations/THREE-WORKLOAD-DEMO.md` — runnable API, agent and MCP demonstration
