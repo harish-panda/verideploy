@@ -23,6 +23,8 @@ This directory is the source of truth for project scope, execution, architecture
 - `project-management/UNIVERSITY-TIMELINE.md` — deadlines ahead of official dates
 - `evidence/EVIDENCE-INDEX.md` — screenshots, reports, tests, and demonstrations
 - `report/FINAL-REPORT-CONTENT.md` — complete academic report source
+- `report/REQUESTED-SECTIONS.md` — report chapters 1 to 7 in the university's requested shape
+- `report/CONCLUSION-AND-APPENDICES.md` — chapter 8 and appendices A to H, with the portal figures
 - `presentation/FINAL-PRESENTATION-CONTENT.md` — final slide narrative
 - `operations/FINAL-DEMO.md` — eight-minute demo, recovery path and backup-video plan
 - `operations/THREE-WORKLOAD-DEMO.md` — runnable API, agent and MCP demonstration

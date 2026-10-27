@@ -11,7 +11,10 @@ The complete chapter content is maintained in
 - **Testing/results/reports:** test plan, evidence index, experiment results and CI/security reports.
 - **Future enhancement:** deferred Could/Won't scope and ADR consequences.
 - **Bibliography:** authoritative sources and direct URLs are recorded in the final report content.
-- **Appendices:** setup, schemas, representative evidence, tests, screenshots and demo script.
+- **Conclusion and appendices:** `docs/report/CONCLUSION-AND-APPENDICES.md` holds chapter 8 and
+  appendices A to H — setup commands, database tables, API endpoints, the rule catalogue, sample
+  input and output, code extracts, test results and the portal figures in
+  `docs/evidence/screenshots/report/`.
 
 The report must distinguish planned design from implemented and experimentally verified behavior.
 
