@@ -53,3 +53,6 @@ artifacts/
 evidence/generated/
 tmp/
 *.log
+
+# Claude Code worktrees are scratch space, never part of a commit
+.claude/worktrees/

@@ -52,19 +52,31 @@ Two further gaps come from what is being released and who is releasing it. Workl
 
 The analysis leads to one main rule. A release decision must be tied to the tenant, the workload, the artifact digest, the current evidence and the policy version. The result must keep the individual rule outcomes rather than reduce them to a single score, and only a current approved decision can authorize a deployment.
 
-### 2.2 People and systems involved
+### 2.2 Analysis model
+
+The analysis model turns those gaps into the records the system has to keep and the rules that connect them. Its centre is the release: one record standing for a single attempt to ship one artifact. Everything else either describes that release or results from it, which is what lets a reviewer answer the safety question in one place instead of across several tools.
+
+An organization owns teams, and a team owns the services it ships. A service, called a workload, is an application, an AI agent or an MCP server, and it carries a profile describing what that workload is allowed to do. A release belongs to one workload and names two fixed things: the source commit it was built from and the artifact digest of the image that was produced. The digest is what makes the model work, because it is the one identifier that cannot quietly change. A tag can be moved to a newer image; a digest cannot.
+
+Evidence attaches to the release rather than to the service. Each piece of evidence, whether a bill of materials, a vulnerability report, a secret scan, a signature verification or a build provenance statement, records which artifact it describes and is accepted only when that matches the release digest. The pieces present at one moment together form an evidence revision. A decision is produced from one evidence revision by one version of the policy, and it keeps every rule's result, the value that was observed and the suggested remedy rather than a single score. Because the decision names the revision it came from, new evidence makes an earlier decision out of date automatically, which is the model's answer to the stale-approval gap.
+
+The release also has a state, and the states are deliberately few. A release waits for evidence, is evaluated, and ends as approved, warning or blocked. A finished release can leave its final state only by returning to waiting for evidence, which is exactly what a new evidence revision causes. Only a release whose current decision is approved can produce a deployment, and a deployment in turn produces runtime observations: whether the expected digest is really running, whether it became ready, and how it behaves once traffic reaches it. A progressive rollout adds its own steps and measurements above that. Every change of consequence also produces an audit event, so the question of who did what, and why, has the same single place to be answered.
+
+Two constraints cut across the whole model. Every record belongs to exactly one organization, and that ownership is checked on each read and write rather than inferred from a record's identifier, so guessing an identifier gains nothing. Nothing about a release is overwritten either: new evidence, new decisions and new observations are added alongside the old ones, so how a release reached its outcome stays readable afterwards. Section 2.5 shows these records and their relationships as a class diagram, and Chapter 4 turns the model into the database schema and the modules that enforce it.
+
+### 2.3 People and systems involved
 
 The **developer** registers a workload, submits a release and reads the result. A **tenant administrator** manages the tenant's projects and limits. An **approver** can authorize a controlled promotion, but cannot approve a release they created. An **auditor** reads the evidence and history without changing them. CI or a local build process produces reports and submits them to the API. The delivery controller applies an approved change and returns deployment observations. These roles have different rights because seeing a report, submitting a release and approving promotion are different responsibilities.
 
 The release also crosses several system boundaries. The portal sends requests to the API. The API checks identity and tenant context before reading or writing the database. External tools produce evidence; VeriDeploy checks its format and subject before using it. A deployment request crosses from the control plane to GitOps and Kubernetes. A result from Kubernetes or a runtime analysis comes back as another recorded observation. Each boundary needs an explicit identity, artifact digest or state check so that information is not trusted merely because it arrived.
 
-### 2.3 Example release cases
+### 2.4 Example release cases
 
 Three cases show the expected behavior. In the **safe case**, the reports belong to the submitted digest and the required rules pass. The release becomes eligible for controlled delivery. In the **blocked case**, a critical vulnerability or missing required proof appears. The decision records the failed rule and a fix; no deployment is started. In the **runtime failure case**, pre-deployment checks pass, but the canary has poor health after it starts. The rollout is aborted and the candidate no longer receives traffic. These cases test different parts of the system. A pre-deployment gate alone cannot catch the third case.
 
 The project also checks isolation and retry behavior. A user from another tenant should not gain access by guessing a release ID. If a client repeats the same release request after a timeout, the system should return the same logical release. If the client reuses that request key with different content, the system should reject it clearly.
 
-### 2.4 UML analysis model
+### 2.5 UML class diagram
 
 The class diagram shows the main records and their relationships. It is a simplified analysis model; it does not list every database field.
 
@@ -160,7 +172,7 @@ sequenceDiagram
 
 The model makes the release the centre of the record. One release can have several evidence items and more than one decision over time. A new evidence revision may lead to a new decision, while the earlier decision remains part of the history. The rule results explain a decision in smaller pieces. The deployment is linked to the release so a reviewer can compare the intended digest with the observed result. Tenant ownership starts at the top of the model and must be enforced through every related record.
 
-### 2.5 System-level requirements
+### 2.6 System-level requirements
 
 These describe what the whole system must achieve:
 
@@ -174,7 +186,7 @@ These describe what the whole system must achieve:
 
 Together, these requirements describe the outcome expected from the full project. The main success measure is not the number of tools connected. It is whether a reviewer can trace a release from its submitted artifact to its evidence, decision and delivery result, and whether the system stops the defined unsafe cases.
 
-### 2.6 Software-level functional requirements
+### 2.7 Software-level functional requirements
 
 - **FR-01 Identity and access:** Validate signed identity claims, roles and tenant context before protected actions.
 - **FR-02 Registry:** Store tenant-scoped projects and versioned application, agent and MCP workload profiles.
@@ -189,7 +201,7 @@ Together, these requirements describe the outcome expected from the full project
 
 These functions work as a chain. The registry defines the workload. Release creation fixes the artifact identity. Evidence intake checks the reports. Policy produces a decision. Approval and delivery use that current decision. Runtime checks record what happened after deployment. The portal and audit history make the entire chain understandable.
 
-### 2.7 Software-level quality requirements
+### 2.8 Software-level quality requirements
 
 - **Security:** Missing tenant context or required evidence must cause a denial, not a pass. Cross-tenant access must fail without revealing another tenant's record.
 - **Integrity:** Evidence must be tied to the artifact digest. Decisions must keep their policy and evidence revision so an old approval cannot be reused after a change.
@@ -199,19 +211,19 @@ These functions work as a chain. The registry defines the workload. Release crea
 - **Maintainability:** API contracts, migrations, tests and module boundaries must remain clear enough for another developer to change a rule without changing the entire system.
 - **Performance and resources:** A cached decision retrieval targets under one second, and local evaluation targets under 30 seconds excluding scanning and deployment. These are design targets, not a claim of measured production performance.
 
-### 2.8 Acceptance conditions and scope
+### 2.9 Acceptance conditions and scope
 
 The requirements can be checked with a few direct demonstrations. A safe application release should produce an approved decision and reach controlled deployment. A release with a critical vulnerability, a leaked secret or evidence for another digest should be blocked with an understandable reason. An unsafe agent tool or MCP permission should fail its workload rule. A user from one tenant should be unable to read or change another tenant's records. A canary with bad runtime results should abort. Repeating a valid request should not create a second logical release.
 
 The local prototype has clear limits. It validates reports made by CI or local tools, but does not operate a hosted scanner service. It exposes metrics and accepts runtime evidence, but does not include a full Prometheus and Grafana installation. It uses logical tenancy, not a separate cluster for every tenant. These limits keep the semester project practical and keep the claims tied to what was demonstrated.
 
-## 3. Problem Description and Module Description
+## 3. Module Description
 
-The core problem is that a team may deploy a release without a complete and trustworthy explanation of its safety. VeriDeploy turns the release into a record that joins the artifact, evidence, policy result and deployment outcome. Its modules are parts of one control plane and portal, not separate microservices.
+VeriDeploy turns the release into a record that joins the artifact, evidence, policy result and deployment outcome. Its modules are parts of one control plane and portal, not separate microservices. The sections below describe each module and what it is responsible for.
 
 ### 3.1 Identity, tenant and registry
 
-This module checks who is making a request and which tenant they belong to. Role checks limit actions such as uploading evidence or promoting a release. Project and workload records describe what is being released. A workload profile states whether it is an application, AI agent or MCP server. Agent and MCP profiles also declare tools, endpoints, permissions and data access so policy can check them.
+This module checks who is making a request and which tenant they belong to. Role checks limit actions such as uploading evidence or promoting a release. Within an organization, teams own the services they ship, so a developer can change only their own team's services, while admins, approvers and auditors read across the whole organization and refusals are recorded. A super admin can suspend an organization and an admin can deactivate a member, each taking effect on the next request. Project and workload records describe what is being released. A workload profile states whether it is an application, AI agent or MCP server. Agent and MCP profiles also declare tools, endpoints, permissions and data access so policy can check them.
 
 The work begins when the API receives a request. It reads the signed identity claims and checks the requested role and tenant. Service queries then use the same tenant boundary when finding a project, workload or release. This matters because a guessed record ID must not grant access. In the PostgreSQL profile, row-level security [2] adds another tenant boundary at the database. Tenant quotas also limit how many projects, workloads and releases can be created. The output of this module is a trusted actor and workload context for the rest of the release flow.
 
@@ -235,7 +247,7 @@ The digest pin matters because a mutable image tag could later point to differen
 
 ### 3.5 Portal, audit and proof
 
-The React portal gives developers and reviewers a readable view of the release, its evidence, failed rules, remediation and rollout state. Audit events keep the actor, tenant, action and time for important changes. Test suites, local deployment scripts and an evidence index make the project reproducible. The system exposes Prometheus-compatible metrics, but a full monitoring service stack is outside the implemented prototype.
+The React portal gives developers and reviewers a readable view of the release, its evidence, failed rules, remediation and rollout state. Audit events keep the actor, tenant, action and time for important changes, and Section 3.7 describes how those events are made tamper-evident. Test suites, local deployment scripts and an evidence index make the project reproducible. The system exposes Prometheus-compatible metrics, which the monitoring module in Section 3.7 collects and compares against each service's objectives.
 
 The portal presents the release as a timeline, from submission and evidence upload to decision and deployment. It uses text labels as well as color so a blocked result is still clear without relying on color alone. Reviewers can inspect the workload profile and the rule that caused a block. The audit history answers who performed a material action and when. Proof scripts and saved screenshots support the report's claims. They also make it easier to repeat a failed case during a demonstration instead of relying on a one-time result.
 
@@ -244,6 +256,16 @@ The portal presents the release as a timeline, from submission and evidence uplo
 A bounded release-advisor agent and a read-only MCP server run as separate demo processes. The agent can discover and call the MCP server's release-safety tools, then show a safe or blocked recommendation and trace. It cannot change a release or run arbitrary customer tools. This module demonstrates the protocol path while the policy engine remains the authority for release decisions.
 
 This extension has a narrow purpose: to show a real agent-to-MCP call alongside the normal application release path. The agent's default response is deterministic, so the demo does not require a hosted language model. The MCP tools return structured release-safety information and do not mutate production state. The portal can show the process health and execution trace. This makes the agentic part observable without giving the agent deployment authority.
+
+### 3.7 Monitoring, governance and platform operations
+
+Three further modules support the release flow rather than form a step in it.
+
+Service monitoring continues after a deployment has finished. A built-in collector probes health endpoints and scrapes Prometheus-format metrics from an allowlist of targets, stores per-minute rollups with latency histograms, and compares each service against availability, response-time and error-rate objectives with a seven-day error budget. Alerts open, update and resolve on their own, and when a deployment happened shortly before a regression the alert names the release that should be rolled back. This is what separates a one-time runtime check, described in Section 3.4, from continuous release-aware monitoring.
+
+Governance keeps the record trustworthy over time. Audit events are sealed into a hash chain for each organization, so an edited, missing, reordered or truncated event can be detected and named, and an exported trail in JSON or CSV can be verified offline. Retention removes raw scanner reports once they pass the retention window while keeping their hashes and the fields the policy rules read, so an old decision stays explainable, and a legal hold exempts a release from pruning. Compliance reporting combines rule results with checks on how the organization runs VeriDeploy and maps them to NIST SSDF, SOC 2, ISO 27001, PCI DSS, HIPAA, the EU Cyber Resilience Act and an AI governance view, as indicative status rather than certification.
+
+Platform operations keep the system correct when more than one process is running. Evaluation jobs are claimed in a single conditional update, so two workers cannot take the same job; stuck jobs are recovered with bounded retries; and a separate worker process drains the queue and shuts down gracefully. Database migrations take an advisory lock so concurrent instances cannot apply them twice, processes record heartbeats, and a super-admin system view reports queue depth and sealing progress. These modules are what allow the same code to run as one local process or as several replicas with a shared PostgreSQL database.
 
 ## 4. System Design
 
@@ -486,9 +508,37 @@ In the first part, authentication (1.0) verifies the caller, release creation (3
 
 In the second part, delivery (6.0) accepts only an approved decision made for the current evidence, sends a manifest to Argo CD and records the result. Monitoring (7.0) stores metrics and alerts for each deployed service. Every process writes to the audit store (D8), which the audit process (8.0) uses for verification, exports and compliance reports.
 
-#### 4.4.3 Use Case Diagrams
+#### 4.4.3 Level 2 Data Flow Diagram
 
-VeriDeploy has six roles: platform administrator, organization administrator, developer, approver, viewer and CI identity. In the diagrams, actors are drawn as rectangles and use cases as rounded shapes. Figure 4.6 shows the administration and governance use cases, and Figure 4.7 shows the release and delivery use cases.
+The level 2 diagram opens up one level 1 process. Evaluation (5.0) is shown because it is where the release decision is actually made.
+
+```mermaid
+flowchart LR
+    d3[("D3 Releases")]
+    d4[("D4 Evidence")]
+    d5[("D5 Decisions")]
+    d9[("D9 Rule packs")]
+    p51(("5.1<br/>Load current<br/>evidence"))
+    p52(("5.2<br/>Select rule<br/>pack"))
+    p53(("5.3<br/>Check required<br/>evidence"))
+    p54(("5.4<br/>Check evidence<br/>content"))
+    p55(("5.5<br/>Check workload<br/>profile"))
+    p56(("5.6<br/>Compose<br/>outcome"))
+    d3 --> p51
+    d4 --> p51
+    p51 --> p52
+    d9 --> p52
+    p52 --> p53 --> p54 --> p55 --> p56 --> d5
+    p53 -->|"missing evidence"| p56
+```
+
+*Figure 4.6: Level 2 DFD, inside evaluation (5.0)*
+
+Loading (5.1) reads the release and its current evidence revision, so the decision is made from stored evidence rather than from the request. Rule-pack selection (5.2) fixes the policy version, which is what makes a decision reproducible later. The three checking stages then run in a fixed order: required evidence must be present and bound to the artifact digest (5.3), the content of that evidence is judged against thresholds such as vulnerability severity (5.4), and the workload profile adds rules for agents and MCP servers (5.5). Missing required evidence short-circuits to the outcome, which is what makes the engine fail closed. Composition (5.6) collects every rule result with its observed value and remedy, derives approved, warning or blocked from them, and writes the decision together with the evidence revision and policy version it used.
+
+#### 4.4.4 Use Case Diagrams
+
+VeriDeploy has six roles: platform administrator, organization administrator, developer, approver, viewer and CI identity. In the diagrams, actors are drawn as rectangles and use cases as rounded shapes. Figure 4.7 shows the administration and governance use cases, and Figure 4.8 shows the release and delivery use cases.
 
 ```mermaid
 flowchart LR
@@ -505,7 +555,7 @@ flowchart LR
     vw --- u4 & u5
 ```
 
-*Figure 4.6: Use cases for administration and governance*
+*Figure 4.7: Use cases for administration and governance*
 
 ```mermaid
 flowchart LR
@@ -523,13 +573,13 @@ flowchart LR
     ap --- u3 & u6
 ```
 
-*Figure 4.7: Use cases for release and delivery*
+*Figure 4.8: Use cases for release and delivery*
 
 **Use case: Create release.** The CI identity sends the commit identifier, the artifact digest and an idempotency key for a service it is allowed to change. The system checks that the digest is an immutable SHA-256 digest rather than a tag, checks the organization's quota, creates the release in the "evidence pending" state and records an audit event. A repeated request with the same key returns the original release, the same key with different content is rejected, and a caller whose team does not own the service is refused and the refusal is audited.
 
 **Use case: Approve promotion.** When a canary has passed its health analysis but requires approval, an approver reviews the rule results and measurements and promotes it with a written reason, which is recorded. If the approver also created the release, the request is refused, enforcing separation of duties.
 
-#### 4.4.4 Roles and Permissions
+#### 4.4.5 Roles and Permissions
 
 Roles control the first stage of access (Table 4.6). A second, data-dependent stage requires developers to belong to the owning team and prevents approvers from approving their own releases.
 
@@ -544,9 +594,9 @@ Roles control the first stage of access (Table 4.6). A second, data-dependent st
 
 *Table 4.6: Roles and their permissions*
 
-#### 4.4.5 Component Diagrams
+#### 4.4.6 Component Diagrams
 
-In Figure 4.8, the identity component turns tokens into identities and enforces roles, the release service coordinates the lifecycle, policy, normalizer and job components, and a shared security component provides tokens, hashing, encryption and the audit hash. The portal similarly reaches the server only through one API client.
+In Figure 4.9, the identity component turns tokens into identities and enforces roles, the release service coordinates the lifecycle, policy, normalizer and job components, and a shared security component provides tokens, hashing, encryption and the audit hash. The portal similarly reaches the server only through one API client.
 
 ```mermaid
 flowchart TB
@@ -563,11 +613,11 @@ flowchart TB
     svc --> life & pol & norm & jobs
 ```
 
-*Figure 4.8: Component diagram of the control plane*
+*Figure 4.9: Component diagram of the control plane*
 
-#### 4.4.6 Class Diagrams
+#### 4.4.7 Class Diagrams
 
-Figure 4.9 shows organizations, users, teams and their services, and Figure 4.10 shows a release with its evidence and decisions. A release can have several decisions over time, each explained by its rule results.
+Figure 4.10 shows organizations, users, teams and their services, and Figure 4.11 shows a release with its evidence and decisions. A release can have several decisions over time, each explained by its rule results.
 
 ```mermaid
 classDiagram
@@ -600,7 +650,7 @@ classDiagram
     Project "1" -- "*" Workload
 ```
 
-*Figure 4.9: Class diagram, organization and registry*
+*Figure 4.10: Class diagram, organization and registry*
 
 ```mermaid
 classDiagram
@@ -631,9 +681,9 @@ classDiagram
     Decision "1" -- "*" RuleResult
 ```
 
-*Figure 4.10: Class diagram, release, evidence and decision*
+*Figure 4.11: Class diagram, release, evidence and decision*
 
-#### 4.4.7 Policy Rule Design
+#### 4.4.8 Policy Rule Design
 
 The policy engine is the heart of the release decision. Rules run in a fixed order and each returns pass, warn or fail. If any rule fails, the release is blocked; if none fails but at least one warns, it receives a warning; only when every rule passes is it approved. The individual results are always kept, so a reviewer can see exactly which rule caused a block.
 
@@ -663,9 +713,9 @@ The first group of rules checks that each of the five types of evidence (softwar
 
 Including the ten evidence rules, an application is checked against 18 rules, an AI agent against 20 and an MCP server against 24. Every failure carries a remediation message, for example "Patch or replace affected dependencies and rebuild the artifact."
 
-#### 4.4.8 Sequence Diagrams
+#### 4.4.9 Sequence Diagrams
 
-**Release evaluation.** When the CI pipeline requests an evaluation, the API stores a job and returns at once. Workers claim a job with a single conditional database update, so only one of them can succeed. As Figure 4.11 shows, the winning worker reuses an existing decision for the same evidence revision, or runs the rules and stores a new one. A job left running for more than five minutes is returned to the queue, and it is marked as timed out after three attempts.
+**Release evaluation.** When the CI pipeline requests an evaluation, the API stores a job and returns at once. Workers claim a job with a single conditional database update, so only one of them can succeed. As Figure 4.12 shows, the winning worker reuses an existing decision for the same evidence revision, or runs the rules and stores a new one. A job left running for more than five minutes is returned to the queue, and it is marked as timed out after three attempts.
 
 ```mermaid
 sequenceDiagram
@@ -683,9 +733,9 @@ sequenceDiagram
     W1->>DB: mark job succeeded
 ```
 
-*Figure 4.11: Sequence diagram, evaluating a release*
+*Figure 4.12: Sequence diagram, evaluating a release*
 
-**Agent and MCP server.** In Figure 4.12, the agent screens the user's question for injected instructions, keeps only the server's read-only tools and then calls one of them. Inside the MCP server, the user's token is never forwarded; it is exchanged for a viewer-role token following the OAuth 2.0 Token Exchange standard (RFC 8693) [6].
+**Agent and MCP server.** In Figure 4.13, the agent screens the user's question for injected instructions, keeps only the server's read-only tools and then calls one of them. Inside the MCP server, the user's token is never forwarded; it is exchanged for a viewer-role token following the OAuth 2.0 Token Exchange standard (RFC 8693) [6].
 
 ```mermaid
 sequenceDiagram
@@ -702,9 +752,9 @@ sequenceDiagram
     AG-->>U: recommendation + trace
 ```
 
-*Figure 4.12: Sequence diagram, agent calling the MCP server*
+*Figure 4.13: Sequence diagram, agent calling the MCP server*
 
-**Canary analysis.** In Figure 4.13, the candidate version receives a share of traffic, and its error rate, response time, availability and sample count are compared with thresholds to decide whether to promote it, hold it for approval or abort it.
+**Canary analysis.** In Figure 4.14, the candidate version receives a share of traffic, and its error rate, response time, availability and sample count are compared with thresholds to decide whether to promote it, hold it for approval or abort it.
 
 ```mermaid
 sequenceDiagram
@@ -723,13 +773,13 @@ sequenceDiagram
     end
 ```
 
-*Figure 4.13: Sequence diagram, canary analysis*
+*Figure 4.14: Sequence diagram, canary analysis*
 
 The default thresholds are an error rate of at most one percent, a 95th percentile response time of at most 500 milliseconds, availability of at least 99 percent and at least 100 samples. Too few samples counts as a failure, because a canary that receives little traffic may look healthy only because it has not really been tested.
 
-#### 4.4.9 State Diagrams
+#### 4.4.10 State Diagrams
 
-The release lifecycle (Figure 4.14) is enforced by a transition table. There is no path from "blocked" to "approved": only new evidence leads to a fresh evaluation, so a block cannot be overridden. Rollouts have a similar state machine with pause, resume, promote, abort and rollback.
+The release lifecycle (Figure 4.15) is enforced by a transition table. There is no path from "blocked" to "approved": only new evidence leads to a fresh evaluation, so a block cannot be overridden. Rollouts have a similar state machine with pause, resume, promote, abort and rollback.
 
 ```mermaid
 stateDiagram-v2
@@ -743,11 +793,11 @@ stateDiagram-v2
     blocked --> evidence_pending: new evidence
 ```
 
-*Figure 4.14: State diagram of a release*
+*Figure 4.15: State diagram of a release*
 
-#### 4.4.10 Activity Diagrams
+#### 4.4.11 Activity Diagrams
 
-Figure 4.15 shows how an uploaded report is validated. A valid report is normalized, stripped of secrets, hashed and stored, and the evidence revision increases, making the previous decision out of date.
+Figure 4.16 shows how an uploaded report is validated. A valid report is normalized, stripped of secrets, hashed and stored, and the evidence revision increases, making the previous decision out of date.
 
 ```mermaid
 flowchart TD
@@ -760,11 +810,11 @@ flowchart TD
     d -- Yes --> e(["Continue to storage"])
 ```
 
-*Figure 4.15: Activity diagram, validating a scanner report*
+*Figure 4.16: Activity diagram, validating a scanner report*
 
-#### 4.4.11 Deployment Diagram
+#### 4.4.12 Deployment Diagram
 
-Figure 4.16 shows the local Kubernetes profile, in which the cluster runs inside Docker on one host. Other profiles are local development with SQLite, Docker Compose with PostgreSQL, and a high-availability profile with two API copies and a worker. Containers have resource limits and health probes; the API is limited to 250 millicores and 256 MiB.
+Figure 4.17 shows the local Kubernetes profile, in which the cluster runs inside Docker on one host. Other profiles are local development with SQLite, Docker Compose with PostgreSQL, and a high-availability profile with two API copies and a worker. Containers have resource limits and health probes; the API is limited to 250 millicores and 256 MiB.
 
 ```mermaid
 flowchart LR
@@ -783,7 +833,7 @@ flowchart LR
     argo -->|"read-only"| gh
 ```
 
-*Figure 4.16: Deployment diagram, local Kubernetes profile*
+*Figure 4.17: Deployment diagram, local Kubernetes profile*
 
 ### 4.5 Database Design
 
@@ -793,7 +843,7 @@ The schema has 24 tables created by 14 migrations. Every organization-owned tabl
 
 #### 4.5.2 Entity-Relationship Diagrams
 
-Figure 4.17 covers organizations, services, releases and decisions, and Figure 4.18 covers delivery, monitoring and governance. The `tenants` table is the root of the model, and a project's team is optional because unowned projects are shared.
+Figure 4.18 covers organizations, services, releases and decisions, and Figure 4.19 covers delivery, monitoring and governance. The `tenants` table is the root of the model, and a project's team is optional because unowned projects are shared.
 
 ```mermaid
 erDiagram
@@ -807,7 +857,7 @@ erDiagram
     DECISIONS ||--o{ RULE_RESULTS : "explains"
 ```
 
-*Figure 4.17: ER diagram, organization, registry and decisions*
+*Figure 4.18: ER diagram, organization, registry and decisions*
 
 ```mermaid
 erDiagram
@@ -820,7 +870,7 @@ erDiagram
     TENANTS ||--|| AUDIT_CHAIN_HEADS : "seals"
 ```
 
-*Figure 4.18: ER diagram, delivery, monitoring and governance*
+*Figure 4.19: ER diagram, delivery, monitoring and governance*
 
 #### 4.5.3 Data Dictionary
 

@@ -5,10 +5,17 @@ import { defineConfig } from '@playwright/test'
 // The config is type-checked without Node's types (see tsconfig.node.json), so read env this way.
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {}
 const externalPortal = env.VERIDEPLOY_E2E_BASE_URL
+// Report figures are captured at 2x so they stay sharp in print; ordinary runs stay at 1x
+// because a retina capture is four times the pixels and slows the suite down.
+const deviceScaleFactor = env.VERIDEPLOY_HIDPI ? 2 : 1
 
 export default defineConfig({
   testDir: './e2e',
-  use: { baseURL: externalPortal ?? 'http://127.0.0.1:5173', trace: 'retain-on-failure' },
+  use: {
+    baseURL: externalPortal ?? 'http://127.0.0.1:5173',
+    trace: 'retain-on-failure',
+    deviceScaleFactor,
+  },
   webServer: externalPortal
     ? undefined
     : {

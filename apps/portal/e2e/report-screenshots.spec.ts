@@ -13,7 +13,7 @@ import type { APIRequestContext, Page } from '@playwright/test'
  *   cd apps/portal && VERIDEPLOY_REPORT_SCREENSHOTS=1 VERIDEPLOY_E2E_BASE_URL=http://127.0.0.1:5199 \
  *     npx playwright test e2e/report-screenshots.spec.ts
  *
- * Files land in docs/evidence/screenshots/report/; see docs/report/CONCLUSION-AND-APPENDICES.md.
+ * Files land in docs/evidence/screenshots/report/; they are referenced from both formats under docs/report/.
  */
 test.skip(!process.env.VERIDEPLOY_REPORT_SCREENSHOTS, 'Set VERIDEPLOY_REPORT_SCREENSHOTS=1 with a seeded e2e stack running')
 test.describe.configure({ mode: 'serial' })
