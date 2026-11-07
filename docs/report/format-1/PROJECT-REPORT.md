@@ -1105,9 +1105,9 @@ The **adapter** pattern converts each producer's report into a common structure,
 
 ```python
 if any(rule.outcome == RuleOutcome.FAIL for rule in rules):
- return DecisionOutcome.BLOCKED, rules
+    return DecisionOutcome.BLOCKED, rules
 if any(rule.outcome == RuleOutcome.WARN for rule in rules):
- return DecisionOutcome.WARNING, rules
+    return DecisionOutcome.WARNING, rules
 return DecisionOutcome.APPROVED, rules
 ```
 
@@ -1116,10 +1116,10 @@ sorted and whitespace removed before hashing, and an oversized report is refused
 stored:
 
 ```python
-canonical = json.dumps(report, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode
+canonical = json.dumps(report, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode()
 if len(canonical) > MAX_REPORT_BYTES:
- raise InvalidScannerReport(f"Scanner report exceeds the {MAX_REPORT_BYTES}-byte limit")
-return sha256(canonical).hexdigest
+    raise InvalidScannerReport(f"Scanner report exceeds the {MAX_REPORT_BYTES}-byte limit")
+return sha256(canonical).hexdigest()
 ```
 
 Reports are wrapped with the artifact digest and format, serialised with sorted keys and hashed with SHA-256, so the same report always gives the same hash and is tied to one artifact. Audit events use a similar formula, fixed at version 1.
@@ -1129,14 +1129,18 @@ decides the winner and no lock is held across the work itself:
 
 ```python
 def claim_job(session: Session, job_id: str) -> bool:
- result = session.execute(
- update(BackgroundJob)
-.where(BackgroundJob.id == job_id, BackgroundJob.status == JobStatus.QUEUED.value)
-.values(status=JobStatus.RUNNING.value, attempts=BackgroundJob.attempts + 1,
- started_at=now, finished_at=None)
-)
- session.commit
- return result.rowcount == 1 # exactly one worker sees a row here
+    result = session.execute(
+        update(BackgroundJob)
+        .where(BackgroundJob.id == job_id, BackgroundJob.status == JobStatus.QUEUED.value)
+        .values(
+            status=JobStatus.RUNNING.value,
+            attempts=BackgroundJob.attempts + 1,
+            started_at=now(),
+            finished_at=None,
+        )
+    )
+    session.commit()
+    return result.rowcount == 1  # exactly one worker sees a row here
 ```
 
 The update matches only a row that is still queued, so two workers can never claim the same
